@@ -1,0 +1,121 @@
+cliente_id,intereses,canal,acepta_avisos,fecha_opt_in
+CLI-001,Panadería,whatsapp,True,2026-09-10
+CLI-002,Fiambres,whatsapp,True,2026-08-11
+CLI-003,Carnes|Panadería|Lácteos,whatsapp,True,2026-10-19
+CLI-004,Frutas y verduras|Preparados,whatsapp,True,2026-10-17
+CLI-005,Preparados,whatsapp,True,2026-11-21
+CLI-006,Panadería|Frutas y verduras,correo,True,2026-11-16
+CLI-007,Panadería,whatsapp,True,2026-09-25
+CLI-008,Preparados|Fiambres,whatsapp,True,2026-09-30
+CLI-009,Frutas y verduras|Carnes,whatsapp,True,2026-11-09
+CLI-010,Frutas y verduras|Lácteos|Preparados,whatsapp,True,2026-10-30
+CLI-011,Carnes,whatsapp,True,2026-09-27
+CLI-012,Lácteos|Fiambres|Preparados,whatsapp,True,2026-11-23
+CLI-013,Panadería|Fiambres|Frutas y verduras,whatsapp,True,2026-10-29
+CLI-014,Carnes|Frutas y verduras,whatsapp,True,2026-09-26
+CLI-015,Fiambres|Carnes|Preparados,whatsapp,True,2026-10-30
+CLI-016,Frutas y verduras|Carnes,correo,True,2026-08-07
+CLI-017,Preparados,whatsapp,True,2026-08-15
+CLI-018,Carnes|Preparados,whatsapp,True,2026-09-21
+CLI-019,Preparados,whatsapp,True,2026-10-07
+CLI-020,Lácteos|Carnes|Panadería,whatsapp,True,2026-10-22
+CLI-021,Carnes|Frutas y verduras|Preparados,correo,True,2026-11-12
+CLI-022,Carnes,whatsapp,True,2026-10-15
+CLI-023,Carnes,whatsapp,True,2026-11-16
+CLI-024,Carnes|Frutas y verduras|Fiambres,whatsapp,True,2026-10-18
+CLI-025,Lácteos,whatsapp,True,2026-08-14
+CLI-026,Panadería,whatsapp,True,2026-10-16
+CLI-027,Lácteos|Preparados|Fiambres,whatsapp,True,2026-11-28
+CLI-028,Fiambres,whatsapp,True,2026-10-05
+CLI-029,Lácteos|Panadería,whatsapp,True,2026-10-13
+CLI-030,Panadería|Frutas y verduras|Carnes,whatsapp,True,2026-10-21
+CLI-031,Panadería|Carnes|Lácteos,whatsapp,True,2026-09-19
+CLI-032,Fiambres|Carnes,whatsapp,True,2026-08-16
+CLI-033,Frutas y verduras|Fiambres|Lácteos,whatsapp,True,2026-11-16
+CLI-034,Fiambres,whatsapp,True,2026-10-09
+CLI-035,Lácteos|Panadería,correo,True,2026-11-10
+CLI-036,Preparados|Fiambres,whatsapp,True,2026-10-26
+CLI-037,Fiambres,whatsapp,True,2026-11-06
+CLI-038,Lácteos,whatsapp,True,2026-09-18
+CLI-039,Panadería|Preparados,correo,True,2026-08-22
+CLI-040,Panadería,whatsapp,True,2026-11-29
+CLI-041,Frutas y verduras|Carnes|Lácteos,correo,True,2026-10-13
+CLI-042,Lácteos|Carnes|Preparados,whatsapp,True,2026-10-19
+CLI-043,Lácteos|Carnes,whatsapp,True,2026-11-20
+CLI-044,Frutas y verduras|Panadería|Lácteos,whatsapp,True,2026-10-16
+CLI-045,Fiambres|Lácteos|Carnes,correo,True,2026-08-28
+CLI-046,Lácteos|Preparados|Frutas y verduras,whatsapp,True,2026-10-18
+CLI-047,Frutas y verduras|Lácteos|Preparados,whatsapp,True,2026-08-23
+CLI-048,Fiambres|Carnes,whatsapp,True,2026-11-16
+CLI-049,Preparados|Panadería|Fiambres,whatsapp,True,2026-09-10
+CLI-050,Carnes|Lácteos|Preparados,correo,True,2026-11-17
+CLI-051,Panadería,whatsapp,True,2026-10-20
+CLI-052,Panadería,correo,True,2026-11-08
+CLI-053,Lácteos|Carnes|Panadería,correo,True,2026-09-01
+CLI-054,Preparados|Carnes,whatsapp,True,2026-11-21
+CLI-055,Carnes|Panadería,whatsapp,True,2026-09-12
+CLI-056,Preparados,whatsapp,True,2026-08-14
+CLI-057,Lácteos|Panadería,whatsapp,True,2026-11-30
+CLI-058,Carnes|Preparados|Panadería,whatsapp,True,2026-08-12
+CLI-059,Panadería|Carnes|Frutas y verduras,correo,True,2026-09-27
+CLI-060,Lácteos,whatsapp,True,2026-08-23
+CLI-061,Carnes,whatsapp,True,2026-08-21
+CLI-062,Fiambres|Frutas y verduras|Carnes,correo,True,2026-09-17
+CLI-063,Fiambres|Panadería,whatsapp,True,2026-10-19
+CLI-064,Panadería|Carnes,correo,True,2026-10-14
+CLI-065,Lácteos|Frutas y verduras|Panadería,whatsapp,True,2026-09-15
+CLI-066,Carnes|Fiambres,whatsapp,True,2026-11-17
+CLI-067,Frutas y verduras,whatsapp,True,2026-10-20
+CLI-068,Preparados|Frutas y verduras|Lácteos,whatsapp,True,2026-09-20
+CLI-069,Frutas y verduras|Fiambres|Panadería,whatsapp,True,2026-08-29
+CLI-070,Lácteos|Preparados|Fiambres,whatsapp,True,2026-09-21
+CLI-071,Frutas y verduras|Fiambres,whatsapp,True,2026-09-17
+CLI-072,Lácteos,whatsapp,True,2026-10-09
+CLI-073,Preparados|Carnes,whatsapp,True,2026-08-19
+CLI-074,Fiambres|Frutas y verduras|Panadería,correo,True,2026-12-02
+CLI-075,Lácteos|Preparados|Frutas y verduras,whatsapp,True,2026-09-13
+CLI-076,Frutas y verduras,correo,True,2026-10-14
+CLI-077,Panadería|Lácteos,whatsapp,True,2026-08-30
+CLI-078,Carnes,correo,True,2026-09-23
+CLI-079,Carnes|Preparados|Panadería,whatsapp,True,2026-08-09
+CLI-080,Frutas y verduras|Panadería|Lácteos,whatsapp,True,2026-08-10
+CLI-081,Fiambres|Preparados,correo,True,2026-10-29
+CLI-082,Lácteos,whatsapp,True,2026-10-23
+CLI-083,Panadería|Frutas y verduras|Lácteos,whatsapp,True,2026-10-02
+CLI-084,Fiambres,whatsapp,True,2026-10-16
+CLI-085,Carnes|Fiambres|Lácteos,correo,True,2026-09-27
+CLI-086,Preparados,whatsapp,True,2026-11-24
+CLI-087,Panadería,whatsapp,True,2026-08-08
+CLI-088,Panadería|Fiambres|Frutas y verduras,whatsapp,True,2026-10-05
+CLI-089,Fiambres|Panadería,whatsapp,True,2026-11-22
+CLI-090,Preparados,whatsapp,True,2026-09-09
+CLI-091,Lácteos,whatsapp,True,2026-09-22
+CLI-092,Preparados|Carnes,whatsapp,True,2026-10-10
+CLI-093,Frutas y verduras|Lácteos,whatsapp,True,2026-10-13
+CLI-094,Frutas y verduras,whatsapp,True,2026-08-16
+CLI-095,Lácteos,correo,True,2026-10-19
+CLI-096,Frutas y verduras|Lácteos|Preparados,whatsapp,True,2026-09-16
+CLI-097,Fiambres,correo,True,2026-09-16
+CLI-098,Carnes|Lácteos|Preparados,whatsapp,True,2026-10-30
+CLI-099,Carnes|Fiambres|Lácteos,whatsapp,True,2026-09-17
+CLI-100,Preparados,correo,True,2026-09-05
+CLI-101,Fiambres|Panadería|Preparados,whatsapp,True,2026-09-07
+CLI-102,Carnes|Fiambres|Panadería,whatsapp,True,2026-10-11
+CLI-103,Preparados,correo,True,2026-10-05
+CLI-104,Preparados|Carnes,whatsapp,True,2026-09-20
+CLI-105,Lácteos,whatsapp,True,2026-11-09
+CLI-106,Frutas y verduras|Preparados|Fiambres,whatsapp,True,2026-10-23
+CLI-107,Frutas y verduras|Lácteos|Fiambres,whatsapp,True,2026-08-30
+CLI-108,Preparados,whatsapp,True,2026-10-19
+CLI-109,Frutas y verduras|Carnes|Preparados,whatsapp,True,2026-09-21
+CLI-110,Lácteos,whatsapp,True,2026-08-18
+CLI-111,Frutas y verduras|Panadería,whatsapp,True,2026-09-13
+CLI-112,Carnes|Preparados,whatsapp,True,2026-12-02
+CLI-113,Lácteos|Panadería,correo,True,2026-08-31
+CLI-114,Carnes|Lácteos,whatsapp,True,2026-08-21
+CLI-115,Panadería,whatsapp,True,2026-08-31
+CLI-116,Carnes,whatsapp,True,2026-10-27
+CLI-117,Fiambres|Panadería|Frutas y verduras,whatsapp,True,2026-11-13
+CLI-118,Carnes,whatsapp,True,2026-09-01
+CLI-119,Preparados|Lácteos|Frutas y verduras,whatsapp,True,2026-11-21
+CLI-120,Panadería|Preparados,whatsapp,True,2026-10-14

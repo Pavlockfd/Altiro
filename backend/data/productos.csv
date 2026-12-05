@@ -1,0 +1,28 @@
+producto_id,nombre,categoria,costo,precio,vida_util_dias,venta_base_diaria,complemento_id
+P001,Leche entera 1 L,Lácteos,890,1190,20,14,P012
+P002,Yogur batido frutilla 120 g,Lácteos,210,350,18,22,P020
+P003,Yogur natural 1 kg,Lácteos,1450,2190,15,3,P020
+P004,Quesillo 380 g,Lácteos,1890,2790,10,4,P013
+P005,Queso gauda laminado 250 g,Lácteos,2100,3290,21,5,P012
+P006,Leche cultivada 1 L,Lácteos,1150,1690,14,3,P020
+P007,Postre de leche 120 g,Lácteos,280,450,21,8,P002
+P008,Crema de leche 200 ml,Lácteos,790,1190,25,2,P019
+P010,Marraqueta (kg),Panadería,1200,2290,1,18,P014
+P011,Hallulla (kg),Panadería,1250,2390,2,12,P014
+P012,Pan de molde blanco,Panadería,1390,2190,8,6,P005
+P013,Pan amasado (6 u),Panadería,900,1590,2,7,P004
+P015,Queque de vainilla,Panadería,1500,2690,6,2,P001
+P014,Jamón de pavo laminado 250 g,Fiambres,1690,2590,12,9,P011
+P016,Salchichas 10 u,Fiambres,1290,1990,25,6,P011
+P017,Trutro de pollo (kg),Carnes,2600,3790,4,5,P023
+P018,Carne molida 5% (500 g),Carnes,2900,4290,3,4,P024
+P019,Frutillas (500 g),Frutas y verduras,1400,2490,4,6,P008
+P020,Plátano (kg),Frutas y verduras,750,1290,6,15,P002
+P021,Palta hass (kg),Frutas y verduras,2800,4490,5,7,P010
+P022,Lechuga escarola (u),Frutas y verduras,550,990,4,6,P023
+P023,Tomate (kg),Frutas y verduras,900,1590,7,12,P022
+P024,Cebolla (kg),Frutas y verduras,600,990,20,8,P018
+P025,Duraznos (kg),Frutas y verduras,1300,2290,5,5,P002
+P030,Empanada de pino (u),Preparados,900,1800,2,10,P031
+P031,Ensalada surtida 350 g,Preparados,1300,2490,3,4,P030
+P032,Sándwich ave mayo,Preparados,1100,2190,2,6,P002

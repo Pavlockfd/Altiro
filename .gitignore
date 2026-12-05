@@ -1,0 +1,9 @@
+﻿.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+backend/data/lecturas.jsonl
+backend/data/lotes_cargados.csv
+backend/data/catalogo_importado.csv

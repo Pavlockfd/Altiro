@@ -1,0 +1,58 @@
+/* Estilos compartidos de AlTiro. Pensado primero para celular: botones de al menos 44 px de alto. */
+:root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e4e2db;
+        --rojo:#c8412c; --amarillo:#d99a1e; --verde:#3c8a5a; --acento:#1f5f8b; --acento-suave:#eef4f8; }
+* { box-sizing:border-box; }
+body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+main { max-width:960px; margin:auto; padding:0 16px 120px; }
+h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+h2 { font-size:19px; margin:18px 0 4px; }
+h3 { font-size:16px; margin:0 0 8px; }
+small, .ayuda { color:var(--muted); font-size:14px; }
+.ayuda { margin:0 0 14px; }
+[hidden] { display:none !important; }
+main, .card { overflow-wrap:anywhere; }          /* nombres o textos largos nunca desbordan la pantalla */
+.tabla-scroll { overflow-x:auto; }
+
+.franja-prueba { background:#2b2b28; color:#f3f1ea; font-size:13px; padding:6px 16px; text-align:center; }
+.franja-prueba a { color:#ffd98a; }
+
+/* botones */
+.btn { font:inherit; font-weight:600; min-height:44px; padding:10px 16px; border-radius:10px; cursor:pointer;
+       border:1px solid var(--acento); background:var(--acento); color:#fff; display:inline-flex; align-items:center;
+       justify-content:center; gap:6px; text-align:center; }
+.btn-sec { background:#fff; color:var(--acento); }
+.btn-ancho { width:100%; }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.btn-link { font:inherit; background:none; border:0; color:var(--acento); text-decoration:underline; cursor:pointer;
+            padding:8px 0; min-height:44px; }
+.btn-chico { min-height:36px; padding:6px 12px; font-weight:500; }
+
+/* formularios */
+input[type=date], input[type=number], input[type=search], input[type=text], select {
+  font:inherit; width:100%; min-height:44px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+label.campo { display:grid; gap:4px; font-size:14px; color:var(--muted); }
+.pendiente { border:2px solid var(--amarillo) !important; background:#fff8e6 !important; }
+
+/* tarjetas y mensajes */
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+.alerta, .info, .error, .ok { padding:8px 12px; border-radius:8px; font-size:14px; margin:6px 0; }
+.alerta { background:#fff4d6; border-left:4px solid var(--amarillo); }
+.info { background:var(--acento-suave); border-left:4px solid var(--acento); }
+.error { background:#fde8e4; border-left:4px solid var(--rojo); }
+.ok { background:#e6f3ea; border-left:4px solid var(--verde); }
+.leido { color:var(--muted); font-size:14px; }
+.foto-mini { max-width:100%; max-height:180px; object-fit:contain; border-radius:8px; background:#fafafa; cursor:zoom-in; display:block; }
+
+/* selector de producto */
+.selector { display:grid; gap:8px; }
+.sel-elegido { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#e6f3ea;
+               border-radius:10px; padding:10px 12px; }
+.sel-elegido > :last-child { flex-shrink:0; white-space:nowrap; overflow-wrap:normal; }   /* "Cambiar" nunca se parte */
+.sel-opciones { display:grid; gap:6px; max-height:260px; overflow:auto; }
+.sel-opcion { font:inherit; text-align:left; background:#fff; border:1px solid var(--line); border-radius:8px;
+              padding:10px 12px; min-height:44px; cursor:pointer; }
+.sel-opcion:hover, .sel-opcion:focus { border-color:var(--acento); }
+.sel-nuevo summary { cursor:pointer; color:var(--acento); padding:8px 0; }
+.sel-nuevo > div { display:grid; gap:8px; margin-top:6px; }
+.separador { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+.separador::before, .separador::after { content:""; flex:1; border-top:1px solid var(--line); }

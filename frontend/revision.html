@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlTiro · revisión de lecturas</title>
+<link rel="stylesheet" href="/static/comun.css">
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#1f5f8b">
+<link rel="icon" href="/static/icono-192.png">
+<style>
+  main { padding-top:16px; }
+  .barra { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; display:flex; gap:10px;
+           align-items:center; justify-content:space-between; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  .barra b { font-variant-numeric:tabular-nums; }
+  .item { display:grid; grid-template-columns:minmax(0, 340px) 1fr; gap:16px; }
+  @media (max-width: 700px) { .item { grid-template-columns:1fr; } }
+  .item img { width:100%; max-height:440px; object-fit:contain; background:#fafafa; border-radius:8px; cursor:zoom-in; }
+  .campos { display:grid; gap:10px; align-content:start; }
+  .bloque { border-top:1px solid var(--line); padding-top:10px; display:grid; gap:6px; }
+  .hecha { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:10px 14px; }
+  .hecha img { width:48px; height:48px; object-fit:cover; border-radius:6px; }
+  table { border-collapse:collapse; width:100%; } td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap">
+    <h1>Revisión de lecturas</h1>
+    <a href="/" class="btn-link">← Volver a AlTiro</a>
+  </div>
+
+  <div class="card" id="intro">
+    <p><b>Para qué sirve:</b> medir qué tan bien lee la IA las fechas de vencimiento, con muchas fotos a la vez.</p>
+    <ol>
+      <li>Elige todas las fotos. La IA lee 3 a la vez y cada una aparece apenas está lista.</li>
+      <li>En cada foto, <b>mira la fecha en la imagen</b> (clic para agrandarla). Si el campo está bien, aprieta
+        <b>Guardar</b>; si no, corrígelo y guarda. Si no hay fecha de vencimiento visible, marca <b>Sin fecha</b>.</li>
+      <li>Opcional: asigna el producto (código de barras o lista). Así el catálogo también queda listo.</li>
+      <li>Al terminar, aprieta <b>Ver resultados</b>.</li>
+    </ol>
+    <p class="leido">Algunas fechas pueden venir <b>alteradas a propósito</b> para comprobar que la revisión se hace
+      con atención. Se revelan en los resultados.</p>
+    <label style="display:flex; gap:8px; align-items:center; margin-bottom:12px">
+      <input type="checkbox" id="conTrampas" checked> Incluir 3 fechas alteradas a propósito</label>
+    <label class="btn">Elegir fotos <input type="file" id="archivos" accept="image/*" multiple hidden></label>
+  </div>
+
+  <div class="barra" id="barra" hidden>
+    <span id="progreso" aria-live="polite"></span>
+    <span style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+      <label style="display:flex; gap:6px; align-items:center"><input type="checkbox" id="ocultarHechas"> Ocultar revisadas</label>
+      <button class="btn btn-chico" id="btnResultados" disabled>Ver resultados</button>
+    </span>
+  </div>
+
+  <section id="lista"></section>
+  <section id="resultados"></section>
+</main>
+
+<script src="/static/comun.js"></script>
+<script>
+const SESION = "revision-" + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
+const HOY = diaPrueba();
+franjaPrueba();
+const SIMULTANEAS = 3;   // fotos leídas a la vez: más rápido sin saturar la cuota por minuto
+let ITEMS = [];
+
+// Altera una fecha de forma creíble: invierte día y mes si se puede; si no, suma un año.
+function alterar(f) {
+  const [y, m, d] = f.split("-").map(Number);
+  const dos = n => String(n).padStart(2, "0");
+  return d <= 12 && d !== m ? `${y}-${dos(d)}-${dos(m)}` : `${y + 1}-${dos(m)}-${dos(Math.min(d, 28))}`;
+}
+
+async function leer(it) {
+  try { it.r = await enviarFoto(`/api/etiqueta?hoy=${HOY}`, it.archivo); }
+  catch (err) { it.r = { ok:false, error:err.message }; }
+}
+
+$("#archivos").addEventListener("change", async e => {
+  ITEMS = [...e.target.files].map((archivo, i) => ({ i, archivo, url:URL.createObjectURL(archivo) }));
+  if (!ITEMS.length) return;
+  $("#intro").hidden = true; $("#barra").hidden = false; $("#resultados").innerHTML = "";
+  $("#lista").innerHTML = ITEMS.map(it => `<div class="card leido" id="item${it.i}">${esc(it.archivo.name)}: en cola…</div>`).join("");
+  // Trampas: se sortean 3 posiciones; si esa foto no trae fecha precargada, la trampa pasa a la siguiente que sí
+  let trampas = $("#conTrampas").checked ? Math.min(3, ITEMS.length) : 0, deuda = 0, siguiente = 0;
+  const sorteo = new Set([...ITEMS.keys()].sort(() => Math.random() - 0.5).slice(0, trampas));
+  await Catalogo.cargar();
+  async function trabajador() {
+    while (siguiente < ITEMS.length) {
+      const it = ITEMS[siguiente++];
+      await leer(it);
+      it.leida = true;
+      const elegible = it.r.ok && it.r.fecha_precargada;
+      if (trampas > 0 && elegible && (sorteo.has(it.i) || deuda > 0)) {
+        it.trampa = true; trampas--; if (!sorteo.has(it.i)) deuda--;
+      } else if (sorteo.has(it.i)) deuda++;
+      pintar(it);
+      actualizarProgreso();
+    }
+  }
+  actualizarProgreso();
+  await Promise.all(Array.from({ length:SIMULTANEAS }, trabajador));
+});
+
+function pintar(it) {
+  const caja = $(`#item${it.i}`);
+  caja.className = "card";
+  if (!it.r.ok) {
+    caja.innerHTML = `<div class="item"><img src="${it.url}" alt="" onclick="window.open(this.src)">
+      <div class="campos"><b>${esc(it.archivo.name)}</b><div class="error">${esc(it.r.error)}</div>
+        <button class="btn btn-sec" data-accion="reintentar">Reintentar</button></div></div>`;
+    return;
+  }
+  const r = it.r;
+  it.mostrada = r.fecha_precargada ? (it.trampa ? alterar(r.fecha_precargada) : r.fecha_precargada) : null;
+  caja.innerHTML = `<div class="item">
+    <img src="${it.url}" alt="${esc(it.archivo.name)}" onclick="window.open(this.src)">
+    <div class="campos">
+      <b>${esc(it.archivo.name)}</b>
+      <div class="bloque">
+        <h3>Fecha de vencimiento</h3>
+        <div class="leido">La IA leyó: «${esc(r.texto_fecha || "sin fecha de vencimiento")}» · confianza ${esc(r.confianza)}</div>
+        ${r.aviso_simulacion ? `<div class="info">🧪 ${esc(r.aviso_simulacion)}</div>` : ""}
+        ${(r.alertas || []).map(a => `<div class="alerta">⚠ ${esc(a)}</div>`).join("")}
+        ${(r.info || []).map(a => `<div class="info">${esc(a)}</div>`).join("")}
+        <input type="date" class="fecha ${it.mostrada ? "" : "pendiente"}" value="${esc(it.mostrada || "")}" aria-label="Fecha de vencimiento">
+        <label style="display:flex; gap:8px; align-items:center"><input type="checkbox" class="sinfecha"> Sin fecha de vencimiento visible</label>
+      </div>
+      <div class="bloque">
+        <h3>Producto <small>(opcional)</small></h3>
+        <div class="producto"><button class="btn btn-sec btn-ancho" data-accion="producto">Asignar producto</button></div>
+      </div>
+      <button class="btn btn-ancho" data-accion="guardar">Guardar</button>
+      <div class="estado leido" aria-live="polite"></div>
+    </div></div>`;
+  // Si en la foto se ve un código de barras del catálogo, el producto ya viene asignado
+  const porCodigo = r.codigo_barras?.producto;
+  if (porCodigo) abrirSelector(it).elegir(Catalogo.porId(porCodigo.producto_id) || porCodigo, "codigo");
+}
+
+function abrirSelector(it) {
+  if (!it.selector) it.selector = selectorProducto($(`#item${it.i} .producto`));
+  return it.selector;
+}
+
+$("#lista").addEventListener("click", e => {
+  const b = e.target.closest("[data-accion]");
+  if (!b) return;
+  const it = ITEMS[+b.closest(".card").id.replace("item", "")];
+  if (b.dataset.accion === "guardar") guardar(it);
+  if (b.dataset.accion === "producto") abrirSelector(it).enfocar();
+  if (b.dataset.accion === "reintentar") { $(`#item${it.i}`).innerHTML = "Leyendo…"; leer(it).then(() => { it.trampa = false; pintar(it); actualizarProgreso(); }); }
+});
+$("#lista").addEventListener("change", e => {
+  if (!e.target.classList.contains("sinfecha")) return;
+  const fecha = $(".fecha", e.target.closest(".card"));
+  fecha.disabled = e.target.checked;
+  fecha.classList.toggle("pendiente", !e.target.checked && !fecha.value);
+});
+$("#lista").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.classList.contains("fecha")) {
+    e.preventDefault();
+    guardar(ITEMS[+e.target.closest(".card").id.replace("item", "")]);
+  }
+});
+
+async function guardar(it) {
+  const caja = $(`#item${it.i}`), estado = $(".estado", caja);
+  const sin = $(".sinfecha", caja).checked;
+  const fecha = sin ? null : ($(".fecha", caja).value || null);
+  if (!sin && !fecha) { estado.textContent = "Escribe la fecha o marca «Sin fecha de vencimiento visible»."; return; }
+  const p = it.selector?.producto();
+  try {
+    await postJSON(`/api/lecturas/${it.r.lectura_id}/confirmar`, {
+      fecha, fecha_mostrada:it.mostrada, trampa:!!it.trampa, origen:SESION, archivo:it.archivo.name,
+      producto_id:p?.producto_id ?? null, producto_origen:p ? it.selector.via() : null, crear_lote:false });
+  } catch (err) { estado.textContent = err.message; return; }
+  it.guardada = true;
+  caja.className = "card hecha";
+  caja.innerHTML = `<span style="display:flex; gap:10px; align-items:center"><img src="${it.url}" alt="">
+    <span>✔ <b>${esc(it.archivo.name)}</b><br><small>${fecha ? "vence " + esc(fechaLarga(fecha)) : "sin fecha visible"}
+    ${p ? " · " + esc(p.nombre) : ""}</small></span></span>`;
+  caja.hidden = $("#ocultarHechas").checked;
+  actualizarProgreso();
+  // Pasar a la siguiente foto pendiente
+  const sig = ITEMS.find(x => x.leida && x.r.ok && !x.guardada);
+  if (sig) $(`#item${sig.i} .fecha`)?.focus({ preventScroll:false });
+}
+
+$("#ocultarHechas").addEventListener("change", e => {
+  ITEMS.filter(it => it.guardada).forEach(it => ($(`#item${it.i}`).hidden = e.target.checked));
+});
+
+function actualizarProgreso() {
+  const leidas = ITEMS.filter(it => it.leida).length, g = ITEMS.filter(it => it.guardada).length;
+  const err = ITEMS.filter(it => it.leida && !it.r.ok).length;
+  $("#progreso").innerHTML = `Revisadas <b>${g}</b> de ${ITEMS.length - err}` +
+    (leidas < ITEMS.length ? ` · leyendo ${leidas}/${ITEMS.length}` : "") + (err ? ` · ${err} con error` : "");
+  $("#btnResultados").disabled = g === 0;
+}
+
+const pct = t => t.n ? `${t.fecha_ia_correcta} de ${t.n} (${t.porcentaje}%)` : "—";
+$("#btnResultados").addEventListener("click", async () => {
+  const m = await api(`/api/metricas-lectura?origen=${SESION}`);
+  const trampas = ITEMS.filter(it => it.trampa);
+  const pendientes = ITEMS.filter(it => it.leida && it.r.ok && !it.guardada).length;
+  $("#resultados").innerHTML = `<div class="card">
+    <h2>La IA acertó la fecha en ${pct(m.total)}</h2>
+    ${pendientes ? `<div class="info">Quedan ${pendientes} fotos sin revisar; no cuentan en el resultado.</div>` : ""}
+    <table>
+      <tr><th>Grupo</th><th>Acertó la fecha</th></tr>
+      <tr><td>Fotos con fecha de vencimiento visible</td><td>${pct(m.fotos_con_fecha_visible)}</td></tr>
+      <tr><td>Fotos sin fecha visible (acierta si no inventa una)</td><td>${pct(m.fotos_sin_fecha_visible)}</td></tr>
+      <tr><td>Confianza alta</td><td>${pct(m.por_confianza.alta)}</td></tr>
+      <tr><td>Confianza media</td><td>${pct(m.por_confianza.media)}</td></tr>
+      <tr><td>Confianza baja</td><td>${pct(m.por_confianza.baja)}</td></tr>
+      <tr><td>Sin alertas (fecha precargada)</td><td>${pct(m.sin_alerta)}</td></tr>
+      <tr><td>Marcadas para revisar</td><td>${pct(m.marcadas_para_revisar)}</td></tr>
+    </table>
+    <p><b>Errores de la IA que NO venían marcados:</b> ${m.errores_sin_alerta.length ? esc(m.errores_sin_alerta.join(", ")) : "ninguno"}</p>
+    <p><b>Fechas alteradas a propósito:</b> ${m.trampas.n
+      ? `se detectaron ${m.trampas.detectadas} de ${m.trampas.n}` +
+        (m.trampas.no_detectadas.length ? ` · no detectadas: ${esc(m.trampas.no_detectadas.join(", "))}` : "")
+      : "ninguna revisada"}
+      ${trampas.length ? `<br><small>Eran: ${esc(trampas.map(it => it.archivo.name).join(", "))}</small>` : ""}</p>
+    <a class="btn btn-sec" href="/api/lecturas.csv?origen=${SESION}">Descargar planilla (Excel)</a></div>`;
+  $("#resultados").scrollIntoView({ behavior:"smooth" });
+});
+</script>
+</body>
+</html>

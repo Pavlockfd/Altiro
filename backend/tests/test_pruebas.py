@@ -1,0 +1,102 @@
+"""Panel de pruebas: IA simulada por escenario, vuelta a cero y separación de las métricas reales."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app import barras, catalogo, lecturas, llm, pruebas
+from app.main import DECISIONES, app
+
+HOY = "2026-12-04"
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
+
+
+@pytest.fixture
+def cliente(monkeypatch, tmp_path):
+    monkeypatch.setattr(llm, "PROVIDER", "gemini")
+    monkeypatch.setattr(llm, "PROVEEDOR_CONFIGURADO", "gemini")
+    monkeypatch.setattr(llm, "ESCENARIO", {"clave": None, "datos": None})
+    monkeypatch.setattr(lecturas, "ARCHIVO_LECTURAS", tmp_path / "lecturas.jsonl")
+    monkeypatch.setattr(lecturas, "ARCHIVO_LOTES", tmp_path / "lotes_cargados.csv")
+    monkeypatch.setattr(catalogo, "ARCHIVO_IMPORTADO", tmp_path / "catalogo_importado.csv")
+    monkeypatch.setattr(barras, "BUSCAR_EXTERNO", False)
+    monkeypatch.setattr(llm, "_llamar", lambda *a, **k: pytest.fail("la simulación no debe llamar a la IA"))
+    return TestClient(app)
+
+
+def simular(cliente, escenario):
+    assert cliente.post("/api/pruebas/ia", json={"modo": "simulada", "escenario": escenario}).status_code == 200
+
+
+def subir(cliente):
+    return cliente.post(f"/api/etiqueta?hoy={HOY}", files={"foto": ("f.jpg", JPEG, "image/jpeg")}).json()
+
+
+def test_escenarios_usan_la_fecha_de_prueba_y_no_gastan_cuota(cliente):
+    antes = llm.uso()["llamadas_hoy"]
+    simular(cliente, "pronto")
+    r = subir(cliente)
+    assert r["ok"] and r["fecha_vencimiento"] == "2026-12-06" and r["modo"] == "simulada"
+    assert r["texto_fecha"] == "V:06/12/26" and "SIMULACIÓN" in r["aviso_simulacion"]
+    simular(cliente, "vencida")
+    assert "ya pasó" in " ".join(subir(cliente)["alertas"]).lower() or subir(cliente)["revisar"]
+    simular(cliente, "mes_anio")
+    r = subir(cliente)
+    assert r["solo_mes_anio"] and r["fecha_vencimiento"] == "2027-06-30"   # 4 dic + 200 días = jun 2027
+    assert llm.uso()["llamadas_hoy"] == antes
+
+
+def test_todos_los_escenarios_responden_sin_romper(cliente):
+    for clave in pruebas.ESCENARIOS:
+        simular(cliente, clave)
+        r = subir(cliente)
+        if clave == "error":
+            assert r["ok"] is False and r["fecha_vencimiento"] is None and "SIMULACIÓN" in r["error"]
+        else:
+            assert r["ok"] and "lectura_id" in r
+
+
+def test_simuladas_no_cuentan_en_la_precision(cliente):
+    simular(cliente, "normal")
+    r = subir(cliente)
+    cliente.post(f"/api/lecturas/{r['lectura_id']}/confirmar",
+                 json={"fecha": r["fecha_vencimiento"], "origen": "revision", "hoy": HOY})
+    assert len(lecturas.listar()) == 1
+    assert cliente.get("/api/metricas-lectura").json()["total"]["n"] == 0
+
+
+def test_volver_a_ia_real_y_errores(cliente):
+    simular(cliente, "normal")
+    assert cliente.post("/api/pruebas/ia", json={"modo": "real"}).json()["ia"]["modo"] == "real"
+    assert cliente.post("/api/pruebas/ia", json={"modo": "simulada", "escenario": "x"}).status_code == 400
+    llm.PROVEEDOR_CONFIGURADO = "mock"
+    assert cliente.post("/api/pruebas/ia", json={"modo": "real"}).status_code == 400
+
+
+def test_volver_a_cero_y_catalogo_de_ejemplo(cliente):
+    simular(cliente, "normal")
+    r = subir(cliente)
+    cliente.post(f"/api/lecturas/{r['lectura_id']}/confirmar",
+                 json={"producto_id": "P001", "fecha": r["fecha_vencimiento"], "crear_lote": True,
+                       "cantidad": 5, "hoy": HOY})
+    DECISIONES.append({"x": 1})
+    e = cliente.get("/api/pruebas/estado").json()
+    assert e["lotes"]["cargados"] == 1 and e["lecturas"]["guardadas"] == 1
+
+    r = cliente.post("/api/pruebas/reiniciar",
+                     json={"que": ["lotes", "lecturas", "decisiones", "cache", "catalogo_ejemplo"]}).json()
+    assert r["estado"]["lotes"]["cargados"] == 0 and r["estado"]["lecturas"]["guardadas"] == 0
+    assert DECISIONES == [] and r["estado"]["catalogo"]["importados"] > 20
+    assert r["estado"]["lotes"]["demo"] > 0                      # los datos base nunca se borran
+
+
+def test_codigo_de_prueba_lo_reconoce_el_lector(cliente):
+    cliente.post("/api/pruebas/reiniciar", json={"que": ["catalogo_ejemplo"]})
+    png = cliente.get("/api/pruebas/codigo-ejemplo.png").content
+    r = cliente.post("/api/codigo-barras", files={"foto": ("c.png", png, "image/png")}).json()
+    assert r["codigo"] == "0041789002977" and r["origen"] == "lector" and "Maruchan" in r["producto"]["nombre"]
+    assert cliente.get("/api/pruebas/codigo-ejemplo.png?codigo=123").status_code == 400
+
+
+def test_panel_desactivable(cliente, monkeypatch):
+    monkeypatch.setattr(pruebas, "ACTIVO", False)
+    assert cliente.get("/api/pruebas/estado").status_code == 404
+    assert cliente.get("/api/uso-ia").json()["panel_pruebas"] is False

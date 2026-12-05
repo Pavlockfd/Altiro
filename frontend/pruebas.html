@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlTiro · panel de pruebas</title>
+<link rel="stylesheet" href="/static/comun.css">
+<style>
+  main { padding-top:16px; }
+  .cabecera { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .estado { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+  .estado div { background:var(--acento-suave); border-radius:8px; padding:8px 10px; font-size:14px; }
+  .estado b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .opcion { display:flex; gap:8px; align-items:flex-start; padding:8px 0; }
+  .opcion input { margin-top:5px; }
+  .caso { border-left:5px solid var(--line); }
+  .caso.hecho { border-left-color:var(--verde); }
+  .caso.falla { border-left-color:var(--rojo); }
+  .caso ol { margin:6px 0; padding-left:20px; }
+  .caso .esperado { background:#f1f6f9; border-radius:8px; padding:8px 10px; font-size:14px; }
+  .caso .resultado { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .caso textarea { width:100%; font:inherit; font-size:14px; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .etiqueta { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; }
+</style>
+</head>
+<body>
+<main>
+  <div class="cabecera">
+    <h1>Panel de pruebas</h1>
+    <a href="/" class="btn-link">← Volver a AlTiro</a>
+  </div>
+  <p class="ayuda">Para probar la app con control: fija la fecha, elige si la IA es real o simulada y vuelve a cero
+    cuando quieras. Los datos base de la demo (productos, lotes y ventas sintéticas) nunca se borran.</p>
+
+  <section class="card">
+    <h3>Estado actual</h3>
+    <div class="estado" id="estado">Cargando…</div>
+  </section>
+
+  <section class="card">
+    <h3>1. Fecha de prueba</h3>
+    <p class="leido">Toda la app (Hoy, Cargar lote, Revisión) calcula como si hoy fuera esta fecha.
+      Los datos de demostración están armados para el 4 de diciembre de 2026.</p>
+    <input type="date" id="dia" aria-label="Fecha de prueba">
+    <div class="fila">
+      <button class="btn btn-sec btn-chico" data-dia="demo">Día de la demo</button>
+      <button class="btn btn-sec btn-chico" data-dia="real">Hoy (real)</button>
+      <button class="btn btn-sec btn-chico" data-dia="+1">+1 día</button>
+      <button class="btn btn-sec btn-chico" data-dia="+3">+3 días</button>
+      <button class="btn btn-sec btn-chico" data-dia="+7">+7 días</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>2. Inteligencia artificial</h3>
+    <label class="opcion"><input type="radio" name="ia" value="simulada">
+      <span><b>Simulada</b> (gratis): no lee la foto, responde siempre según el escenario elegido. Sirve cualquier
+        foto. Ideal para probar alertas y botones.</span></label>
+    <select id="escenario" aria-label="Escenario simulado"></select>
+    <label class="opcion"><input type="radio" name="ia" value="real">
+      <span><b>Real</b>: lee la foto de verdad. <span id="cuota"></span></span></label>
+    <div id="iaMensaje" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h3>3. Volver a cero</h3>
+    <div class="fila">
+      <button class="btn" data-reiniciar="lotes,lecturas,decisiones,cache,catalogo_ejemplo">Dejar todo como recién instalado</button>
+    </div>
+    <p class="leido">Borra lotes cargados, lecturas, decisiones y la memoria de fotos ya leídas, y deja cargado el
+      catálogo de ejemplo. O borra por partes:</p>
+    <div class="fila">
+      <button class="btn btn-sec btn-chico" data-reiniciar="lotes">Lotes cargados</button>
+      <button class="btn btn-sec btn-chico" data-reiniciar="lecturas">Lecturas y revisiones</button>
+      <button class="btn btn-sec btn-chico" data-reiniciar="decisiones">Decisiones (Aprobar/Descartar)</button>
+      <button class="btn btn-sec btn-chico" data-reiniciar="cache">Memoria de fotos ya leídas</button>
+      <button class="btn btn-sec btn-chico" data-reiniciar="catalogo">Catálogo importado</button>
+    </div>
+    <div id="reinicioMensaje" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <div class="cabecera">
+      <h2>4. Guion de pruebas</h2>
+      <span class="leido" id="avance"></span>
+    </div>
+    <p class="ayuda">"Preparar y abrir" deja la fecha y la IA como pide el caso y abre la pantalla. Marca cómo te fue;
+      si algo falla, anota qué pasó y queda guardado en este navegador.</p>
+    <div class="fila">
+      <a class="btn btn-sec btn-chico" href="/api/pruebas/codigo-ejemplo.png" download="codigo_maruchan.png">Descargar código de barras de prueba</a>
+      <a class="btn btn-sec btn-chico" href="/api/pruebas/catalogo-ejemplo.xlsx">Descargar Excel de ejemplo</a>
+      <button class="btn btn-sec btn-chico" id="copiarNotas">Copiar resultados</button>
+      <button class="btn-link" id="limpiarGuion">Desmarcar todo</button>
+    </div>
+    <div id="casos"></div>
+  </section>
+</main>
+
+<script src="/static/comun.js"></script>
+<script>
+// ------------------------------------------------ casos de prueba
+const CASOS = [
+  { id:"hoy", titulo:"Tablero del día con los datos de la demo", dia:"demo", abrir:"/#hoy",
+    pasos:["Mira los lotes en rojo y amarillo.", "Aprueba un descuento de un lote.", "Descarta otra acción."],
+    esperado:"Cada lote explica por qué está en riesgo. Al aprobar aparece el cartel y el mensaje con el precio aprobado; los botones de ese lote quedan bloqueados." },
+  { id:"dias", titulo:"Pasar los días", dia:"+3", abrir:"/#hoy",
+    pasos:["Compara con el tablero del caso anterior."],
+    esperado:"Con 3 días más, hay más lotes urgentes y los descuentos son más fuertes." },
+  { id:"lote", titulo:"Cargar un lote completo", dia:"demo", ia:"pronto", abrir:"/#cargar",
+    pasos:["Busca y elige un producto (ej. «yogur»).", "Toca «Foto de la fecha» y sube cualquier foto.", "Escribe 200 unidades.", "Toca «Crear lote».", "Ve a la pestaña Hoy."],
+    esperado:"El botón dice qué falta hasta que está todo. El lote se crea y aparece en Hoy: 200 unidades que vencen en 2 días no alcanzan a venderse." },
+  { id:"vencida", titulo:"Fecha ya vencida", dia:"demo", ia:"vencida", abrir:"/#cargar",
+    pasos:["Elige un producto, sube una foto y escribe unidades.", "Intenta crear el lote con la fecha que propone la app."],
+    esperado:"Sale una alerta, la fecha NO viene escrita y crear el lote con una fecha pasada se rechaza con un mensaje claro." },
+  { id:"lejana", titulo:"Fecha absurda para el producto", dia:"demo", ia:"lejana", abrir:"/#cargar",
+    pasos:["Sube una foto y luego elige un producto perecible (ej. leche o pan)."],
+    esperado:"Al elegir el producto aparece la alerta de que la fecha no calza con su vida útil." },
+  { id:"mes", titulo:"Envase con solo mes y año", dia:"demo", ia:"mes_anio", abrir:"/#cargar",
+    pasos:["Elige un producto y sube una foto."],
+    esperado:"Se avisa que el envase trae solo mes y año y se usa el último día de ese mes." },
+  { id:"elab", titulo:"Fecha de elaboración confundida", dia:"demo", ia:"elaboracion", abrir:"/#cargar",
+    pasos:["Elige un producto y sube una foto."],
+    esperado:"Alerta: la elaboración es posterior al vencimiento; la fecha no viene escrita." },
+  { id:"baja", titulo:"La IA no está segura", dia:"demo", ia:"baja", abrir:"/#cargar",
+    pasos:["Elige un producto y sube una foto."],
+    esperado:"El campo de fecha queda vacío y marcado en amarillo: hay que escribirla mirando el envase." },
+  { id:"sinfecha", titulo:"Foto sin fecha", dia:"demo", ia:"sin_fecha", abrir:"/#cargar",
+    pasos:["Elige un producto y sube una foto."],
+    esperado:"Dice que no encontró fecha y deja escribirla a mano." },
+  { id:"caida", titulo:"La IA no responde", dia:"demo", ia:"error", abrir:"/#cargar",
+    pasos:["Elige un producto y sube una foto.", "Escribe la fecha a mano y crea el lote."],
+    esperado:"Mensaje claro (sin fecha inventada) y el lote se puede crear igual con la fecha escrita." },
+  { id:"codigo", titulo:"Identificar el producto por código de barras", dia:"demo", ia:"normal", abrir:"/#cargar",
+    pasos:["Descarga el «código de barras de prueba» (arriba).", "En el paso Producto toca «Escanear código de barras» y sube esa imagen."],
+    esperado:"Se elige solo «Sopa Maruchan…» del catálogo de ejemplo, sin gastar IA." },
+  { id:"nuevo", titulo:"Producto que no está en la lista", dia:"demo", ia:"normal", abrir:"/#cargar",
+    pasos:["Busca algo que no exista (ej. «queque de naranja»).", "Agrégalo con su categoría."],
+    esperado:"Queda elegido y luego aparece al buscarlo de nuevo; la vida útil sale de la categoría." },
+  { id:"excel", titulo:"Importar el catálogo desde Excel", dia:"demo", reiniciar:["catalogo"], abrir:"/#catalogo",
+    pasos:["Descarga el «Excel de ejemplo» (arriba).", "En Catálogo, elige ese archivo.", "Revisa la vista previa e importa."],
+    esperado:"Reconoce las columnas aunque tengan otros nombres, muestra cuántos productos son nuevos y no duplica al importar dos veces." },
+  { id:"real", titulo:"IA real con una foto de verdad (gasta 1 lectura)", dia:"real", ia:"real", abrir:"/#cargar",
+    pasos:["Elige el producto y sube una foto real de la carpeta fotos_chile."],
+    esperado:"La fecha leída coincide con la del envase o, si duda, avisa y pide escribirla." },
+  { id:"revision", titulo:"Revisión de fotos con trampas (gasta 1 lectura por foto)", dia:"real", ia:"real", abrir:"/revision",
+    pasos:["Deja marcadas las fechas trampa y elige 5 fotos.", "Revisa y guarda cada una.", "Toca «Ver resultados»."],
+    esperado:"Algunas fotos traen una fecha alterada a propósito; los resultados dicen cuántas detectaste y el % de acierto de la IA." },
+];
+
+// ------------------------------------------------ estado, fecha e IA
+let ESTADO = null;
+
+async function refrescar() {
+  ESTADO = await api("/api/pruebas/estado");
+  const e = ESTADO;
+  $("#estado").innerHTML = `
+    <div><b>${e.ia.modo === "real" ? "Real" : e.ia.modo === "simulada" ? "Simulada" : "Sin clave"}</b>IA ${e.ia.modo === "real" ? esc(e.ia.modelo) : ""}</div>
+    <div><b>${e.ia.llamadas_hoy} / ${e.ia.tope_diario}</b>lecturas reales hoy</div>
+    <div><b>${e.catalogo.base + e.catalogo.importados}</b>productos (${e.catalogo.importados} importados)</div>
+    <div><b>${e.lotes.cargados}</b>lotes cargados (+${e.lotes.demo} de la demo)</div>
+    <div><b>${e.lecturas.guardadas}</b>lecturas confirmadas</div>`;
+  if (!$("#escenario").options.length)
+    $("#escenario").innerHTML = Object.entries(e.escenarios).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
+  document.querySelector(`input[name=ia][value=${e.ia.modo === "simulada" ? "simulada" : "real"}]`).checked = true;
+  if (e.ia.escenario) $("#escenario").value = e.ia.escenario;
+  $("#escenario").disabled = e.ia.modo !== "simulada";
+  $("input[name=ia][value=real]").disabled = !e.ia.real_disponible;
+  $("#cuota").textContent = e.ia.real_disponible
+    ? `Gasta 1 de ${e.ia.tope_diario} lecturas diarias por foto (van ${e.ia.llamadas_hoy}).`
+    : "No disponible: falta la clave en backend/.env.";
+}
+
+async function usarIA(modo, escenario) {
+  try {
+    await postJSON("/api/pruebas/ia", { modo, escenario });
+    $("#iaMensaje").innerHTML = `<div class="ok">${modo === "real" ? "IA real activada." : "Simulación: " + esc($("#escenario").selectedOptions[0].text)}</div>`;
+  } catch (err) { $("#iaMensaje").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+  await refrescar();
+}
+document.querySelectorAll("input[name=ia]").forEach(r =>
+  r.addEventListener("change", () => usarIA(r.value, r.value === "simulada" ? $("#escenario").value : null)));
+$("#escenario").addEventListener("change", () => usarIA("simulada", $("#escenario").value));
+
+function sumarDias(iso, n) {
+  const d = new Date(iso + "T12:00"); d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("sv-SE");
+}
+function fijarDia(valor) {
+  const dia = valor === "demo" ? DIA_DEMO : valor === "real" ? fechaLocal()
+            : /^[+-]\d+$/.test(valor) ? sumarDias(DIA_DEMO, +valor) : valor;
+  if (dia) localStorage.setItem("altiro_dia", dia);
+  $("#dia").value = diaPrueba();
+}
+$("#dia").value = diaPrueba();
+$("#dia").addEventListener("change", e => fijarDia(e.target.value));
+document.querySelectorAll("[data-dia]").forEach(b => b.addEventListener("click", () => fijarDia(b.dataset.dia)));
+
+async function reiniciar(que, preguntar = true) {
+  if (preguntar && !confirm("¿Borrar " + (que.length > 3 ? "todos los datos de prueba" : que.join(", ")) + "? No se puede deshacer.")) return;
+  try {
+    const r = await postJSON("/api/pruebas/reiniciar", { que });
+    $("#reinicioMensaje").innerHTML = `<div class="ok">Listo: ${esc(r.borrado.join(", ") || "no había nada que borrar")}.</div>`;
+    Catalogo.lista = [];
+  } catch (err) { $("#reinicioMensaje").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+  await refrescar();
+}
+document.querySelectorAll("[data-reiniciar]").forEach(b =>
+  b.addEventListener("click", () => reiniciar(b.dataset.reiniciar.split(","))));
+
+// ------------------------------------------------ guion
+const NOTAS = JSON.parse(localStorage.getItem("altiro_guion") || "{}");
+const guardarNotas = () => localStorage.setItem("altiro_guion", JSON.stringify(NOTAS));
+
+function pintarCasos() {
+  $("#casos").innerHTML = CASOS.map((c, i) => {
+    const n = NOTAS[c.id] || {};
+    const escTitulo = c.ia && c.ia !== "real" ? ESTADO?.escenarios?.[c.ia] : null;
+    return `<article class="card caso ${n.estado === "ok" ? "hecho" : n.estado === "falla" ? "falla" : ""}" data-id="${c.id}">
+      <div class="cabecera"><h3>${i + 1}. ${esc(c.titulo)}</h3>
+        ${n.estado ? `<span class="etiqueta">${n.estado === "ok" ? "✔ funciona" : "✖ falla"}</span>` : ""}</div>
+      <div class="leido">Prepara: fecha ${c.dia === "demo" ? "de la demo" : c.dia === "real" ? "real" : c.dia + " días"} ·
+        IA ${c.ia === "real" ? "real" : escTitulo ? "simulada «" + esc(escTitulo) + "»" : "sin cambios"}
+        ${c.reiniciar ? " · borra " + esc(c.reiniciar.join(", ")) : ""}</div>
+      <ol>${c.pasos.map(p => `<li>${esc(p)}</li>`).join("")}</ol>
+      <div class="esperado"><b>Debería pasar:</b> ${esc(c.esperado)}</div>
+      <div class="resultado">
+        <button class="btn btn-chico" data-accion="preparar">Preparar y abrir</button>
+        <button class="btn btn-sec btn-chico" data-accion="ok">Funciona</button>
+        <button class="btn btn-sec btn-chico" data-accion="falla">Falla</button>
+      </div>
+      ${n.estado === "falla" || n.nota ? `<textarea rows="2" placeholder="¿Qué pasó?" data-accion="nota">${esc(n.nota || "")}</textarea>` : ""}
+    </article>`;
+  }).join("");
+  const ok = CASOS.filter(c => NOTAS[c.id]?.estado === "ok").length;
+  const fallas = CASOS.filter(c => NOTAS[c.id]?.estado === "falla").length;
+  $("#avance").textContent = `${ok} funcionan · ${fallas} fallan · ${CASOS.length - ok - fallas} sin probar`;
+}
+
+$("#casos").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-accion]"); if (!b) return;
+  const caso = CASOS.find(c => c.id === b.closest(".caso").dataset.id);
+  if (b.dataset.accion === "preparar") {
+    b.disabled = true;
+    fijarDia(caso.dia);
+    if (caso.ia === "real") await usarIA("real");
+    else if (caso.ia) { $("#escenario").value = caso.ia; await usarIA("simulada", caso.ia); }
+    if (caso.reiniciar) await reiniciar(caso.reiniciar, false);
+    location.href = caso.abrir;
+    return;
+  }
+  NOTAS[caso.id] = { ...NOTAS[caso.id], estado: b.dataset.accion };
+  guardarNotas(); pintarCasos();
+  if (b.dataset.accion === "falla") $(`.caso[data-id=${caso.id}] textarea`)?.focus();
+});
+$("#casos").addEventListener("input", e => {
+  if (e.target.dataset.accion !== "nota") return;
+  const id = e.target.closest(".caso").dataset.id;
+  NOTAS[id] = { ...NOTAS[id], nota: e.target.value }; guardarNotas();
+});
+$("#limpiarGuion").addEventListener("click", () => {
+  if (!confirm("¿Desmarcar todos los casos y borrar las notas?")) return;
+  for (const k in NOTAS) delete NOTAS[k];
+  guardarNotas(); pintarCasos();
+});
+$("#copiarNotas").addEventListener("click", async () => {
+  const texto = CASOS.map((c, i) => {
+    const n = NOTAS[c.id] || {};
+    return `${i + 1}. ${c.titulo}: ${n.estado === "ok" ? "funciona" : n.estado === "falla" ? "FALLA" : "sin probar"}` +
+           (n.nota ? ` — ${n.nota}` : "");
+  }).join("\n");
+  await navigator.clipboard.writeText(texto).catch(() => {});
+  $("#copiarNotas").textContent = "Copiado ✔";
+  setTimeout(() => ($("#copiarNotas").textContent = "Copiar resultados"), 1500);
+});
+
+refrescar().then(pintarCasos).catch(err => ($("#estado").innerHTML = `<div class="error">${esc(err.message)}</div>`));
+</script>
+</body>
+</html>
