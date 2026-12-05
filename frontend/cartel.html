@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">  <!-- sin ícono por ahora (lo define diseño); evita un error 404 en la consola -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel · AlTiro</title>
+<link rel="stylesheet" href="/static/comun.css">
+<style>
+  /* Estructura mínima del cartel: el diseño final es de diseño (ver CONTRATO.md). Pensado para hoja carta horizontal. */
+  @page { size: letter landscape; margin: 12mm; }
+  body { background:#fff; }
+  .barra { display:flex; gap:8px; justify-content:center; padding:12px; }
+  .cartel { max-width:960px; margin:0 auto; padding:32px; border:6px solid #111; border-radius:16px; text-align:center;
+            font-family:system-ui, sans-serif; color:#111; }
+  .cartel-local { font-size:22px; letter-spacing:.04em; text-transform:uppercase; }
+  .cartel-etiqueta { font-size:28px; font-weight:700; margin-top:8px; }
+  .cartel-producto { font-size:64px; font-weight:800; line-height:1.05; margin:16px 0; }
+  .cartel-antes { font-size:36px; }
+  .cartel-hoy { font-size:110px; font-weight:900; line-height:1; margin:8px 0; }
+  .cartel-dcto { display:inline-block; font-size:44px; font-weight:800; border:4px solid #111; border-radius:12px; padding:2px 18px; }
+  .cartel-pie { font-size:24px; margin-top:20px; }
+  @media print { .barra, .franja-prueba { display:none !important; } .cartel { border-width:4px; } }
+</style>
+</head>
+<body>
+<div class="barra">
+  <button class="btn" id="imprimir" hidden>Imprimir</button>
+  <a class="btn btn-sec" href="/#hoy">Volver al tablero</a>
+</div>
+<main id="cartel"><p class="leido">Cargando…</p></main>
+
+<script src="/static/comun.js"></script>
+<script src="/static/vistas.js"></script>
+<script>
+// LÓGICA: busca la última decisión aprobada de ese lote y acción, y arma el cartel con sus datos.
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const lote = q.get("lote"), tipo = q.get("tipo"), dia = q.get("hoy");
+  let decision = null;
+  try {
+    decision = (await api("/api/decisiones")).filter(d => d.lote_id === lote && d.accion_tipo === tipo
+      && (!dia || d.hoy === dia) && d.decision !== "descartada" && d.piezas?.datos?.precio_oferta).pop() || null;
+  } catch (err) { /* sin conexión: se muestra el aviso de abajo */ }
+  if (!decision) { $("#cartel").innerHTML = Vistas.cartelNoEncontrado(); return; }
+  $("#cartel").innerHTML = Vistas.cartelImprimible(decision.piezas.datos, decision.piezas.nombre_pack);
+  $("#imprimir").hidden = false;
+  $("#imprimir").addEventListener("click", () => window.print());
+})();
+</script>
+</body>
+</html>

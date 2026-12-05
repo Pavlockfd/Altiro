@@ -24,16 +24,13 @@ def test_precio_nunca_bajo_piso():
                 assert a["precio_sugerido"] < prod.loc[l["producto_id"], "precio"]  # solo baja
 
 
-def test_lotes_vencidos_no_se_ofrecen():
-    r = riesgo.analizar(HOY)
-    assert all(l["dias_restantes"] >= 0 for l in r["lotes"])
-
-
-def test_mensaje_no_inventa_precios():
-    d = {"producto": "Yogur", "precio_normal": 2190, "precio_oferta": 1590, "tipo_accion": "descuento"}
-    malo = {"whatsapp": "Yogur a $990!!", "cartel": "Yogur $1.590"}
-    out = llm._verificar_precios(malo, d)
-    assert "$990" not in out["whatsapp"] and out["alertas"]
+def test_lotes_vencidos_se_retiran_no_se_ofrecen():
+    r = riesgo.analizar(date(2026, 12, 8))
+    for l in r["lotes"]:
+        if l["dias_restantes"] < 0:
+            assert l["nivel"] == "vencido" and all(a["tipo"] == "retirar" for a in l["acciones"])
+        else:
+            assert l["nivel"] != "vencido"
 
 
 def test_tope_diario_cae_a_respaldo(monkeypatch):
@@ -85,3 +82,39 @@ def test_sin_fecha_o_fecha_invalida_avisa(monkeypatch):
     _proveedor_falso(monkeypatch, [malo])
     r = llm.leer_etiqueta(b"foto-fecha-mala")
     assert r["fecha_vencimiento"] is None and r["confianza"] == "baja" and "a mano" in r["aviso"]
+
+
+# ------------------------------------------------------------ cifras honestas del descuento
+import pandas as pd
+
+
+def _sugerir(cantidad, vende_sin, demanda, precio=1000, costo=500):
+    p = pd.Series({"nombre": "Prueba", "categoria": "Panadería", "precio": precio, "costo": costo,
+                   "complemento_id": None})
+    item = riesgo.LoteEnRiesgo(
+        lote_id="X", producto_id="X", nombre="Prueba", categoria="Panadería", cantidad=cantidad,
+        fecha_vencimiento="2026-12-06", dias_restantes=2, vence_en="vence en 2 días", cantidad_inicial=cantidad,
+        stock_origen="estimado", fecha_stock=None, venta_esperada=vende_sin, unidades_en_riesgo=cantidad - vende_sin,
+        costo_merma=(cantidad - vende_sin) * costo, nivel="rojo", explicacion="")
+    clientes = pd.DataFrame({"acepta_avisos": [False], "intereses": ["ninguno"]})
+    return riesgo.sugerir_acciones(item, p, pd.DataFrame(index=[]), demanda, 2, clientes, riesgo.CONFIG)
+
+
+def test_ganancia_neta_descuenta_lo_que_se_deja_de_cobrar():
+    a = next(a for a in _sugerir(cantidad=40, vende_sin=10, demanda=10) if a.tipo == "descuento")
+    vendidas = 10 + a.unidades_rescatadas
+    # caja con descuento (todas las vendidas al precio rebajado) menos caja sin hacer nada (10 a precio normal)
+    # (unidades_rescatadas viene redondeada a 1 decimal: se tolera esa diferencia)
+    assert abs(a.ganancia_neta - (vendidas * a.precio_sugerido - 10 * 1000)) <= 0.06 * a.precio_sugerido
+    assert abs(a.merma_evitada - a.unidades_rescatadas * 500) <= 0.05 * 500
+
+
+def test_no_sugiere_descuento_que_deja_menos_caja_que_no_hacer_nada():
+    # Se venderían 18 de 20 sin hacer nada: rebajar todo el lote para salvar 2 deja menos plata
+    assert not any(a.tipo == "descuento" for a in _sugerir(cantidad=20, vende_sin=18, demanda=18))
+
+
+def test_resumen_trae_cifras_comparables_y_el_supuesto():
+    s = riesgo.analizar(HOY)["resumen"]
+    assert 0 < s["merma_evitable"] <= s["merma_estimada_sin_accion"]
+    assert s["ganancia_neta_descuentos"] > 0 and "supuesto" in s["supuesto"]

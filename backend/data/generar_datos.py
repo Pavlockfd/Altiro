@@ -10,7 +10,7 @@ Uso:
 Genera en data/:
     productos.csv   catálogo de perecibles con costo, precio y vida útil
     ventas.csv      8 semanas de ventas diarias por producto
-    lotes.csv       inventario actual por lote con fecha de vencimiento
+    lotes.csv       inventario actual por lote con fecha de vencimiento (stock contado al día HOY)
     clientes.csv    clientes suscritos (opt-in) a avisos, por categoría
 """
 from __future__ import annotations
@@ -108,6 +108,7 @@ def generar(hoy: date, semilla: int, semanas: int = 8) -> None:
                 "cantidad": max(1, int(round(parte))),
                 "fecha_vencimiento": (hoy + timedelta(days=dias_restantes)).isoformat(),
                 "origen_carga": rng.choice(["foto", "factura", "manual"], p=[0.5, 0.3, 0.2]),
+                "fecha_stock": hoy.isoformat(),   # día en que `cantidad` es el stock real del lote
             })
             n += 1
     pd.DataFrame(lotes).to_csv(AQUI / "lotes.csv", index=False)
