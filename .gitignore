@@ -7,3 +7,8 @@ __pycache__/
 backend/data/lecturas.jsonl
 backend/data/lotes_cargados.csv
 backend/data/catalogo_importado.csv
+# Evaluación con fotos reales: no se suben (solo productos, pero quedan locales)
+backend/eval/fotos/
+backend/eval/resultados/
+backend/eval/recorte_*.png
+informes/

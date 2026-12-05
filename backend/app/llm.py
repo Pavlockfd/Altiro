@@ -25,6 +25,12 @@ REDACCION_CON_IA = os.getenv("LLM_REDACCION", "plantilla") == "ia"
 # Tope diario propio, por debajo de la cuota del proveedor (Flash-Lite gratis: ~500/día por proyecto)
 MAX_DIARIO = int(os.getenv("LLM_MAX_DIARIO", "400"))
 
+# Ajustes de lectura de etiquetas (medidos con backend/eval/evaluar.py)
+PROMPT_VERSION = os.getenv("LLM_PROMPT", "v2")                     # v1 = prompt original, v2 = formatos ampliados
+VALIDAR_TEXTO = os.getenv("LLM_VALIDAR_TEXTO", "1") == "1"         # revisa la fecha contra el texto transcrito
+RESPUESTA_JSON = os.getenv("LLM_JSON", "1") == "1"                 # Gemini: fuerza respuesta JSON
+RESOLUCION = os.getenv("LLM_RESOLUCION", "").lower()               # Gemini: low | medium | high ("" = por defecto)
+
 import calendar
 import hashlib
 import time
@@ -107,6 +113,48 @@ Reglas:
 - Ojo con horas (14:25) y números de lote: no son fechas.
 """
 
+PROMPT_ETIQUETA_V2 = """Lees fechas impresas en envases de productos para un almacén chileno.
+El producto ya lo identifica la persona; tu única tarea es la FECHA DE VENCIMIENTO que se ve en la foto.
+La foto puede venir rotada, sobre vidrio, metal o plástico brillante, y la fecha suele estar impresa con
+puntitos (inyección de tinta) junto a un número de lote y una hora.
+
+Responde únicamente con JSON válido, sin texto adicional:
+{"fecha_vencimiento": "AAAA-MM-DD"|null, "solo_mes_anio": bool, "fecha_elaboracion": "AAAA-MM-DD"|null,
+ "texto_fecha": str|null, "texto_leido": str, "producto_visible": str|null, "confianza": "alta"|"media"|"baja"}
+
+Rótulos:
+- Vencimiento: "Vence", "Venc.", "VEN", "V:", "FV:", "F.V.", "Consumir antes de",
+  "Consumir preferentemente antes (del fin) de", "Caducidad", "Best before", "BB", "EXP", "Validade".
+- "Elaborado", "Elab.", "Envasado", "ENV", "Fabricación", "FAB", "E:", "FE:", "PRO" NO son vencimiento:
+  esa fecha va en "fecha_elaboracion".
+- Muchas fechas vienen SIN rótulo. Si hay una sola fecha en la foto, es el vencimiento.
+
+Formato: en Chile SIEMPRE es día, mes, año (nunca mes/día). Convierte a AAAA-MM-DD; años de 2 dígitos son 20AA.
+Los separadores pueden ser "/", "-", ".", espacios o ninguno. Ejemplos:
+  "VENC:03/09/29" -> 2029-09-03      "25 10 27 08:30 CP02" -> 2027-10-25
+  "0612 27 11:05" -> 2027-12-06      "170328 4B" -> 2028-03-17 (DDMMAA pegado)
+  "15-04-2028 M2" -> 2028-04-15      "21 ENE 27 06:40" -> 2027-01-21
+  "2028.06.30" -> 2028-06-30 (si el año de 4 dígitos va primero, es año-mes-día)
+- Meses en letras: ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC (o en inglés).
+- Si solo aparecen mes y año (ej. "02 2029", "MAY 2027", "05/27", "EXP 09/2030"): "solo_mes_anio": true y usa
+  el día 01. NO inventes el día.
+
+Qué NO es fecha: horas (14:25), números de lote (suelen empezar con L o mezclar letras: "L118B4",
+"3107K1004C", "CP03") y códigos de planta.
+
+Campos:
+- "texto_fecha": copia EXACTA de la fecha de vencimiento tal como está impresa, con sus separadores
+  (ej. "V:22/03/27", "1408 27"). Llénalo siempre que veas una fecha, aunque dudes de algún dígito.
+- "texto_leido": todo el texto con fechas, lotes y horas que se vea cerca de la fecha.
+- "producto_visible": nombre o marca si se lee en la foto; si no, null.
+- En impresión de puntitos se confunden 0/8, 1/7, 3/8 y 5/6: si dudas entre dos dígitos, confianza "baja".
+- Si la fecha no se lee, "fecha_vencimiento": null y confianza "baja". Nunca adivines dígitos.
+"""
+
+
+def prompt_etiqueta() -> str:
+    return PROMPT_ETIQUETA_V2 if PROMPT_VERSION == "v2" else PROMPT_ETIQUETA
+
 PROMPT_CODIGO = """En la foto hay un código de barras de un producto. Lee los dígitos impresos bajo las barras.
 Responde únicamente con JSON: {"codigo": "solo dígitos"|null}. Si no se leen todos con claridad, null."""
 
@@ -161,7 +209,13 @@ def _llamar(prompt: str, imagen: bytes | None = None, media_type: str = "image/j
         from google.genai import types
         cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
         partes = ([types.Part.from_bytes(data=imagen, mime_type=media_type)] if imagen else []) + [prompt]
-        return cliente.models.generate_content(model=MODEL or "gemini-3.5-flash-lite", contents=partes).text
+        config = {}
+        if RESPUESTA_JSON:
+            config["response_mime_type"] = "application/json"
+        if imagen and RESOLUCION in ("low", "medium", "high"):
+            config["media_resolution"] = f"MEDIA_RESOLUTION_{RESOLUCION.upper()}"
+        return cliente.models.generate_content(model=MODEL or "gemini-3.5-flash-lite", contents=partes,
+                                               config=types.GenerateContentConfig(**config) if config else None).text
 
     if PROVIDER == "groq":   # API compatible con OpenAI
         import httpx
@@ -258,22 +312,101 @@ def _ultimo_dia(f: str) -> str:
     return d.replace(day=calendar.monthrange(d.year, d.month)[1]).isoformat()
 
 
+_MESES = {m: i for i, ms in enumerate([("ENE", "JAN"), ("FEB",), ("MAR",), ("ABR", "APR"), ("MAY",), ("JUN",),
+                                        ("JUL",), ("AGO", "AUG"), ("SEP", "SET"), ("OCT",), ("NOV",),
+                                        ("DIC", "DEC")], 1) for m in ms}
+_MES_TXT = "|".join(_MESES)
+_SEP = r"[./\-\s]+"
+# Orden importa: del formato más específico al más general. Los ":" nunca separan fechas (son horas).
+_PATRONES_TEXTO = [
+    ("ymd", re.compile(rf"(?<!\d)(20\d\d){_SEP}(\d{{1,2}}){_SEP}(\d{{1,2}})(?!\d)")),
+    ("dmy", re.compile(rf"(?<!\d)(\d{{1,2}}){_SEP}(\d{{1,2}}){_SEP}(\d{{4}}|\d{{2}})(?![\d:])")),
+    ("dMy", re.compile(rf"(?<!\d)(\d{{1,2}})[./\-\s]*({_MES_TXT})[A-Z]*[./\-\s]*(\d{{4}}|\d{{2}})(?![\d:])", re.I)),
+    ("ddmm_y", re.compile(r"(?<!\d)(\d{2})(\d{2})\s+(\d{2}|\d{4})(?![\d:])")),          # "1408 27"
+    ("ddmmyy", re.compile(r"(?<![\d:])(\d{2})(\d{2})(\d{2}|20\d\d)(?![\d:])")),          # "220227"
+    ("My", re.compile(rf"(?<!\d)({_MES_TXT})[A-Z]*[./\-\s]*(\d{{4}}|\d{{2}})(?![\d:])", re.I)),
+    ("my", re.compile(rf"(?<!\d)(\d{{1,2}}){_SEP}(20\d\d)(?![\d:])")),                    # "02 2029"
+    ("my2", re.compile(rf"(?<!\d)(\d{{1,2}}){_SEP}(\d{{2}})(?![\d:])")),                  # "05/27": dudoso
+]
+
+
+def fecha_desde_texto(texto: str | None) -> tuple[str, bool] | None:
+    """Interpreta la fecha transcrita con la convención chilena (día/mes/año), sin IA.
+
+    Devuelve (AAAA-MM-DD, solo_mes_anio) o None si no se reconoce una fecha válida.
+    """
+    r = _interpretar_texto(texto)
+    return (r[0], r[1]) if r else None
+
+
+def _interpretar_texto(texto: str | None) -> tuple[str, bool, str] | None:
+    """Como fecha_desde_texto, pero indica además qué formato se reconoció."""
+    if not texto:
+        return None
+    for tipo, patron in _PATRONES_TEXTO:
+        for m in patron.finditer(texto):
+            g = m.groups()
+            try:
+                if tipo == "ymd":
+                    a, mes, d = int(g[0]), int(g[1]), int(g[2])
+                elif tipo in ("dmy", "ddmm_y", "ddmmyy"):
+                    d, mes, a = int(g[0]), int(g[1]), int(g[2])
+                elif tipo == "dMy":
+                    d, mes, a = int(g[0]), _MESES[g[1].upper()[:3]], int(g[2])
+                elif tipo == "My":
+                    d, mes, a = 1, _MESES[g[0].upper()[:3]], int(g[1])
+                else:  # my, my2
+                    d, mes, a = 1, int(g[0]), int(g[1])
+                a = a + 2000 if a < 100 else a
+                f = _date(a, mes, d)
+            except (ValueError, KeyError):
+                continue
+            if 2000 <= f.year <= 2100:
+                return f.isoformat(), tipo in ("My", "my", "my2"), tipo
+    return None
+
+
 def _normalizar(datos: dict) -> dict:
     """Valida la respuesta de la IA: fechas reales, sin día inventado, y señales para revisar."""
     venc_original = datos.get("fecha_vencimiento")
     venc = _fecha_valida(venc_original)
     elab = _fecha_valida(datos.get("fecha_elaboracion"))
     solo_mes = bool(datos.get("solo_mes_anio")) and bool(venc)
-    if solo_mes:            # "MAY 2027": el producto es apto hasta fin de mes; no se inventa el día
-        venc = _ultimo_dia(venc)
     confianza = datos.get("confianza") if datos.get("confianza") in ("alta", "media", "baja") else "baja"
     if venc_original and not venc:
         confianza = "baja"
+    discrepancia = None
+    if VALIDAR_TEXTO:
+        # La IA transcribe bien más seguido de lo que interpreta bien (ej. "VENC:11/07/30" leído como 7 de nov.).
+        # Se interpreta el texto con reglas fijas; si no cuadra con la fecha de la IA, manda el texto y se alerta.
+        desde_texto = _interpretar_texto(datos.get("texto_fecha"))
+        if desde_texto:
+            f_txt, solo_mes_txt, tipo_txt = desde_texto
+            if solo_mes_txt:
+                solo_mes = True
+            if tipo_txt == "my2" and confianza == "alta":
+                # "05 27" puede ser mes/año... o un "18 05 27" al que la IA se le comió el día. Siempre se revisa.
+                confianza = "media"
+            mismo = venc and (venc[:7] == f_txt[:7] if solo_mes else venc == f_txt)
+            if not mismo:
+                discrepancia = {"fecha_ia": venc, "fecha_texto": f_txt}
+                # Si la IA solo invirtió día y mes en una etiqueta chilena, el texto manda sin dudas
+                # (en etiquetas en inglés la duda es real y la marca _es_ambigua).
+                solo_invertida = bool(venc) and venc[:4] == f_txt[:4] and venc[5:7] == f_txt[8:10] \
+                    and venc[8:10] == f_txt[5:7] \
+                    and not _es_ambigua(datos.get("texto_fecha"), datos.get("texto_leido"))
+                venc = f_txt
+                if confianza == "alta" and not solo_invertida:
+                    confianza = "media"
+    if solo_mes and venc:   # "MAY 2027": el producto es apto hasta fin de mes; no se inventa el día
+        venc = _ultimo_dia(venc)
     out = {"ok": True, "fecha_vencimiento": venc, "solo_mes_anio": solo_mes, "fecha_elaboracion": elab,
            "fecha_ambigua": _es_ambigua(datos.get("texto_fecha"), datos.get("texto_leido")),
            "elaboracion_posterior": bool(venc and elab and elab > venc),
            "texto_fecha": datos.get("texto_fecha"), "texto_leido": datos.get("texto_leido") or "",
            "producto_visible": datos.get("producto_visible"), "confianza": confianza}
+    if discrepancia:
+        out["discrepancia_texto"] = discrepancia
     if not venc:
         out["aviso"] = ("No se encontró una fecha de vencimiento legible en la foto "
                         "(ojo: 'elaborado' o 'envasado' no cuentan). Escríbela a mano.")
@@ -294,11 +427,13 @@ def leer_etiqueta(imagen: bytes, media_type: str = "image/jpeg", hoy: _date | No
         return {**datos, "modo": "simulada", "requiere_confirmacion": True,
                 "aviso_simulacion": f"SIMULACIÓN: «{esc['titulo']}». La foto no se leyó."}
     # La clave incluye proveedor, modelo y prompt: si cambian, la misma foto se vuelve a leer
-    clave = hashlib.sha256(imagen + f"|{PROVIDER}|{MODEL}|{PROMPT_ETIQUETA}".encode()).hexdigest()
+    prompt = prompt_etiqueta()
+    clave = hashlib.sha256(imagen + f"|{PROVIDER}|{MODEL}|{RESOLUCION}|{RESPUESTA_JSON}|{VALIDAR_TEXTO}|{prompt}"
+                           .encode()).hexdigest()
     if clave in _CACHE:
         return {**_CACHE[clave], "desde_cache": True}
     try:
-        datos = _normalizar(_llamar_con_reintentos(PROMPT_ETIQUETA, imagen, media_type))
+        datos = _normalizar(_llamar_con_reintentos(prompt, imagen, media_type))
         _CACHE[clave] = datos
     except Exception as e:
         if str(e) == "mock":   # modo desarrollo sin clave: ejemplo fijo, marcado como tal

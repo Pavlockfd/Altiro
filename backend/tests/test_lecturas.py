@@ -263,6 +263,7 @@ def test_cache_depende_del_prompt(cliente, monkeypatch):
     llm.leer_etiqueta(JPEG + b"c")
     llm.leer_etiqueta(JPEG + b"c")
     assert len(llamadas) == 1                       # misma foto y mismo prompt: caché
+    monkeypatch.setattr(llm, "PROMPT_ETIQUETA_V2", llm.PROMPT_ETIQUETA_V2 + "\n- regla nueva")
     monkeypatch.setattr(llm, "PROMPT_ETIQUETA", llm.PROMPT_ETIQUETA + "\n- regla nueva")
     llm.leer_etiqueta(JPEG + b"c")
     assert len(llamadas) == 2                       # cambió el prompt: se vuelve a leer
