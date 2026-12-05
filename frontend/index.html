@@ -2,92 +2,72 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">  <!-- sin ícono por ahora (lo define diseño); evita un error 404 en la consola -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlTiro · perecibles que se venden a tiempo</title>
 <link rel="stylesheet" href="/static/comun.css">
-<!-- instalable en el celular ("Agregar a pantalla de inicio") -->
-<link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#1f5f8b">
-<link rel="icon" href="/static/icono-192.png">
-<link rel="apple-touch-icon" href="/static/icono-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="AlTiro">
-<style>
-  header { max-width:960px; margin:auto; padding:14px 16px 0; display:flex; flex-wrap:wrap; gap:12px;
-           align-items:center; justify-content:space-between; }
-  h1 small { font-weight:400; color:var(--muted); font-size:14px; margin-left:6px; }
-
-  /* pestañas: arriba en pantallas anchas, abajo (al alcance del pulgar) en celular */
-  nav { display:flex; gap:4px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:4px; }
-  nav a { flex:1; text-align:center; padding:10px 14px; border-radius:9px; text-decoration:none; color:var(--muted);
-          font-weight:600; white-space:nowrap; min-height:44px; }
-  nav a.activa { background:var(--acento); color:#fff; }
-  @media (max-width: 640px) {
-    nav { position:fixed; left:8px; right:8px; bottom:8px; z-index:20; box-shadow:0 4px 18px rgba(0,0,0,.12); }
-    main { padding-bottom:150px; }
-    nav a { padding:10px 4px; font-size:14px; white-space:normal; line-height:1.2; display:grid; place-items:center; }
-  }
-
-  /* Hoy */
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:10px 0 16px; }
-  .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-  .kpi b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
-  .kpi span { color:var(--muted); font-size:13px; }
-  .lote { border-left:5px solid var(--line); }
-  .lote.rojo { border-left-color:var(--rojo); } .lote.amarillo { border-left-color:var(--amarillo); }
-  .top { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-  .tag { font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; color:#fff; text-transform:uppercase; }
-  .tag.rojo { background:var(--rojo); } .tag.amarillo { background:var(--amarillo); }
-  .exp { color:var(--muted); margin:4px 0 8px; }
-  .acc { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap;
-         border-top:1px dashed var(--line); padding:8px 0; }
-  .acc .t { font-weight:700; font-size:12px; color:var(--acento); text-transform:uppercase; margin-right:6px; }
-  .acc .botones { display:flex; gap:6px; }
-  .piezas { background:#f1f6f9; border-radius:8px; padding:10px; margin-top:6px; white-space:pre-wrap; font-size:14px; }
-
-  /* Cargar lote */
-  .paso { display:grid; grid-template-columns:34px 1fr; gap:10px; }
-  .paso-num { width:30px; height:30px; border-radius:50%; background:var(--acento-suave); color:var(--acento);
-              font-weight:700; display:grid; place-items:center; }
-  .paso.listo .paso-num { background:var(--verde); color:#fff; }
-  .barra-accion { position:sticky; bottom:0; background:var(--bg); padding:10px 0; display:grid; gap:6px; }
-  @media (max-width: 640px) { .barra-accion { bottom:76px; } }
-  .falta { font-size:14px; color:var(--muted); text-align:center; }
-
-  /* Catálogo */
-  .tabla { width:100%; border-collapse:collapse; font-size:14px; }
-  .tabla td, .tabla th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-</style>
+<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<!--
+  ESTRUCTURA del tablero. La apariencia está en app.css y vistas.js; el comportamiento en app.js.
+  Los id de este archivo los usa app.js: se pueden mover, envolver o restilizar, pero no renombrar ni borrar
+  (lista completa en CONTRATO.md).
+-->
 <header>
   <h1>AlTiro <small>Minimarket demo · datos sintéticos</small></h1>
   <nav aria-label="Secciones">
     <a href="#hoy" data-vista="hoy">Hoy</a>
-    <a href="#cargar" data-vista="cargar">Cargar lote</a>
-    <a href="#catalogo" data-vista="catalogo">Catálogo</a>
-    <a href="/revision" title="Revisar en lote cómo leyó la IA las fechas de varias fotos">Revisar fotos</a>
+    <a href="#cargar" data-vista="cargar">Llegó mercadería</a>
+    <a href="#resultados" data-vista="resultados">Resultados</a>
+    <a href="#catalogo" data-vista="catalogo">Mi local</a>
   </nav>
 </header>
 
 <main>
   <!-- ============================================ HOY -->
   <section id="vista-hoy" data-vista="hoy">
+    <!-- Primera vez: bienvenida con los pasos para dejar la app lista (se oculta al terminar o al cerrarla) -->
+    <div id="bienvenida" hidden></div>
+
+    <!-- Estado de la tienda de un vistazo: cuántos lotes están bien y cuántos necesitan algo -->
+    <div id="estado"></div>
+
+    <!-- La guía del día: una tarea a la vez, con el siguiente paso siempre a la vista -->
     <h2>Qué hacer hoy</h2>
-    <p class="ayuda">Lotes que no alcanzarían a venderse antes de vencer, del más urgente al menos urgente.
-      Nada cambia sin tu aprobación.</p>
-    <section class="kpis" id="kpis"></section>
-    <section id="lotes"></section>
-    <p class="leido">La IA sugiere, el encargado decide. Precios solo bajan, nunca bajo el piso definido por el comercio.
-      Avisos solo a clientes que aceptaron recibirlos.</p>
+    <p class="ayuda" id="guiaResumen">Cargando…</p>
+    <div id="guia" aria-live="polite"></div>
+
+    <!-- Lo que vence en los próximos 7 días (gráfico; tocar un día muestra los productos) -->
+    <div id="semana"></div>
+
+    <!-- Las mismas tareas en una lista, para quien prefiere verlas todas juntas -->
+    <details class="card" id="lista">
+      <summary id="listaTitulo">Ver todas las tareas en una lista</summary>
+      <section id="retirar" hidden></section>
+      <section id="enRiesgo">
+        <h2>En riesgo</h2>
+        <div id="lotes"></div>
+      </section>
+    </details>
+
+    <details class="card inventario" id="inventario">
+      <summary id="inventarioTitulo">Todo lo que tienes en la tienda</summary>
+      <p class="leido">Stock estimado con la venta de cada día. Si cuentas un lote, ese número manda desde hoy.</p>
+      <div class="tabla-scroll"><table class="tabla">
+        <thead><tr><th>Producto</th><th>Quedan</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="inventarioTabla"></tbody></table></div>
+    </details>
+
+    <p class="leido">AlTiro sugiere y tú decides: nada cambia de precio ni se envía sin tu aprobación. Los precios solo
+      bajan, nunca bajo el costo. Los avisos van solo a clientes que aceptaron recibirlos.</p>
   </section>
 
   <!-- ============================================ CARGAR LOTE -->
   <section id="vista-cargar" data-vista="cargar" hidden>
-    <h2>Cargar lote</h2>
-    <p class="ayuda">Al recibir mercadería: identifica el producto, saca una foto de la fecha de vencimiento y anota
-      cuántas unidades llegaron. La IA lee la fecha mientras completas lo demás.</p>
+    <h2>Llegó mercadería</h2>
+    <p class="ayuda">Registra cada producto que llega, en 3 pasos: <b>1.</b> qué producto es, <b>2.</b> una foto de su
+      fecha de vencimiento (AlTiro la lee) y <b>3.</b> cuántas unidades llegaron. Desde ahí, AlTiro lo vigila por ti.</p>
 
     <div class="card paso" id="paso1">
       <div class="paso-num">1</div>
@@ -129,10 +109,49 @@
     <div id="resultadoCarga" aria-live="polite"></div>
   </section>
 
+  <!-- ============================================ RESULTADOS -->
+  <section id="vista-resultados" data-vista="resultados" hidden>
+    <h2>Resultados</h2>
+    <p class="ayuda">Lo que pasó de verdad: lo que se botó y donó al retirar lotes vencidos, las acciones que se
+      aprobaron y cuánto toma cargar un lote.</p>
+    <label class="campo">Período
+      <select id="resDias">
+        <option value="7">Últimos 7 días</option>
+        <option value="28" selected>Últimas 4 semanas</option>
+      </select></label>
+    <div class="card">
+      <h3>Lo que está en juego hoy</h3>
+      <div id="enJuego"></div>
+      <details><summary>Ver el detalle</summary><section class="kpis" id="kpis"></section></details>
+    </div>
+    <div class="card">
+      <div id="resHeroe"></div>
+      <h3>Lo botado, día a día</h3>
+      <div id="resGrafico"></div>
+      <details><summary>Ver como tabla</summary><div id="resSerie"></div></details>
+    </div>
+    <div class="card">
+      <h3>¿En qué se bota más?</h3>
+      <div id="resGraficoCat"></div>
+      <details><summary>Ver como tabla</summary><div id="resCategorias"></div></details>
+    </div>
+    <details class="card"><summary>Todas las cifras</summary><section class="kpis" id="resKpis"></section></details>
+    <div class="card"><h3>Lotes retirados</h3><div id="resRetiros"></div></div>
+    <ul class="leido" id="resNotas"></ul>
+  </section>
+
   <!-- ============================================ CATÁLOGO -->
   <section id="vista-catalogo" data-vista="catalogo" hidden>
-    <h2>Catálogo del local</h2>
+    <h2>Mi local</h2>
     <p class="ayuda" id="catResumen">Cargando…</p>
+
+    <div class="card">
+      <h3>Nombre del local</h3>
+      <p class="leido">Aparece en los carteles y en los mensajes a clientes.</p>
+      <label class="campo">Nombre <input type="text" id="localNombre" maxlength="80" placeholder="Ej. Almacén Doña Rosa"></label>
+      <button class="btn btn-sec" id="localGuardar">Guardar</button>
+      <div id="localEstado"></div>
+    </div>
 
     <div class="card">
       <h3>Importar la lista de productos</h3>
@@ -142,6 +161,29 @@
       <label class="btn btn-sec">Elegir archivo
         <input type="file" id="archivoCatalogo" accept=".xlsx,.xls,.ods,.csv,.txt" hidden></label>
       <div id="importacion"></div>
+    </div>
+
+    <div class="card" id="ventas">
+      <h3>Tus ventas</h3>
+      <p class="leido">AlTiro calcula qué no alcanzará a venderse con lo que vendes cada día. Sin ventas, solo puede
+        avisar por la fecha de vencimiento.</p>
+      <div id="ventasEstado"></div>
+      <p><b>Opción 1 · La planilla de tu caja</b> (lo más rápido): exporta las ventas de las últimas 4 semanas en
+        Excel o CSV. Sirve con una fila por boleta; se necesitan la fecha, el producto y la cantidad.</p>
+      <label class="btn btn-sec">Subir planilla de ventas
+        <input type="file" id="archivoVentas" accept=".xlsx,.xls,.ods,.csv,.txt" hidden></label>
+      <div id="importacionVentas"></div>
+      <details class="venta-manual">
+        <summary><b>Opción 2 · Anotar a mano</b> (si tu caja no exporta)</summary>
+        <p class="leido">Al cerrar el día, anota cuánto vendiste de cada perecible.</p>
+        <div id="ventaSelector"></div>
+        <div class="form-retiro">
+          <label class="campo">Unidades vendidas <input type="number" id="ventaUnidades" min="0" step="any" inputmode="decimal" placeholder="Ej. 12"></label>
+          <label class="campo">Día <input type="date" id="ventaFecha"></label>
+        </div>
+        <button class="btn" id="ventaGuardar">Guardar venta</button>
+        <div id="ventaEstado" aria-live="polite"></div>
+      </details>
     </div>
 
     <div class="card">
@@ -155,252 +197,8 @@
 </main>
 
 <script src="/static/comun.js"></script>
-<script>
-const hoy = diaPrueba;   // fecha de análisis: la real o la fijada en el panel de pruebas
-franjaPrueba();
-
-// ================================================== navegación por pestañas
-function mostrarVista() {
-  const vista = (location.hash || "#hoy").slice(1);
-  document.querySelectorAll("main > section[data-vista]").forEach(s => (s.hidden = s.dataset.vista !== vista));
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activa", a.dataset.vista === vista));
-  if (vista === "catalogo") pintarCatalogo();
-  window.scrollTo(0, 0);
-}
-window.addEventListener("hashchange", mostrarVista);
-
-// ================================================== HOY
-const clp = n => "$" + Math.round(n).toLocaleString("es-CL");
-
-async function cargarTablero() {
-  const r = await api(`/api/riesgo?hoy=${hoy()}`);
-  const s = r.resumen;
-  $("#kpis").innerHTML = `
-    <div class="kpi"><b>${s.lotes_rojos}</b><span>lotes urgentes hoy</span></div>
-    <div class="kpi"><b>${s.lotes_en_riesgo}</b><span>lotes en riesgo de ${s.lotes_analizados}</span></div>
-    <div class="kpi"><b>${clp(s.merma_estimada_sin_accion)}</b><span>merma a costo si no hacemos nada</span></div>
-    <div class="kpi"><b>${clp(s.monto_rescatable)}</b><span>venta rescatable con descuentos</span></div>`;
-  const enRiesgo = r.lotes.filter(l => l.nivel !== "verde");
-  $("#lotes").innerHTML = enRiesgo.length ? enRiesgo.map(l => `
-    <article class="card lote ${l.nivel}" data-lote="${esc(l.lote_id)}">
-      <div class="top"><strong>${esc(l.nombre)}</strong>
-        <span><span class="tag ${l.nivel}">${l.nivel === "rojo" ? "urgente" : "atención"}</span>
-          &nbsp;vence ${esc(fechaLarga(l.fecha_vencimiento))}</span></div>
-      <div class="exp">${esc(l.explicacion)}</div>
-      ${l.acciones.map(a => `
-        <div class="acc" data-tipo="${a.tipo}">
-          <div><span class="t">${a.tipo}</span>${esc(a.detalle)}
-            ${a.monto_rescatado ? `<br><small>Rescata ~${a.unidades_rescatadas.toFixed(0)} u. · ${clp(a.monto_rescatado)}</small>` : ""}</div>
-          <div class="botones">${["descuento", "pack"].includes(a.tipo)
-            ? `<button class="btn btn-chico" data-decision="aprobada">Aprobar</button>
-               <button class="btn btn-sec btn-chico" data-decision="descartada">Descartar</button>`
-            : `<button class="btn btn-sec btn-chico" data-decision="aprobada">Marcar hecho</button>`}</div>
-        </div>`).join("")}
-      <div class="out"></div>
-    </article>`).join("")
-    : `<div class="card ok">No hay lotes en riesgo para este día.</div>`;
-}
-
-// Una decisión por acción: al decidir se desactivan los dos botones de esa acción
-$("#lotes").addEventListener("click", async e => {
-  const b = e.target.closest("button[data-decision]");
-  if (!b) return;
-  const acc = b.closest(".acc"), lote = b.closest("[data-lote]");
-  acc.querySelectorAll("button").forEach(x => (x.disabled = true));
-  try {
-    const r = await postJSON("/api/decisiones", { lote_id:lote.dataset.lote, accion_tipo:acc.dataset.tipo,
-                                                  decision:b.dataset.decision, hoy:hoy() });
-    $(".out", lote).innerHTML = r.piezas
-      ? `<div class="piezas"><b>Cartel</b>\n${esc(r.piezas.cartel)}\n\n<b>WhatsApp a suscritos</b>\n${esc(r.piezas.whatsapp)}</div>`
-      : `<div class="ok">${b.dataset.decision === "descartada" ? "Descartada" : "Registrada"}.</div>`;
-  } catch (err) {
-    $(".out", lote).innerHTML = `<div class="error">${esc(err.message)}</div>`;
-    acc.querySelectorAll("button").forEach(x => (x.disabled = false));
-  }
-});
-
-// ================================================== CARGAR LOTE
-// Requisitos para crear el lote: producto, fecha y unidades. El botón dice qué falta.
-const W = { producto:null, via:null, lectura:null, leyendo:false, manual:false, evaluacion:null };
-const selector = selectorProducto($("#selector"), {
-  alCambiar(p, via) {
-    W.producto = p; W.via = via;
-    $("#paso1").classList.toggle("listo", !!p);
-    if (W.lectura) evaluarFecha(); else validar();
-  },
-});
-
-$("#fotoFecha").addEventListener("change", async e => {
-  const archivo = e.target.files[0];
-  e.target.value = "";
-  if (!archivo) return;
-  Object.assign(W, { lectura:null, leyendo:true, manual:false, evaluacion:null });
-  $("#fechaInicio").hidden = true; $("#fechaCampo").hidden = true;
-  $("#fechaFinal").value = ""; delete $("#fechaFinal").dataset.tocada;
-  $("#fechaLectura").innerHTML = `<img class="foto-mini" src="${URL.createObjectURL(archivo)}" alt="Foto de la fecha"
-      onclick="window.open(this.src)"><p class="leido">Leyendo la fecha… mientras, completa el producto y las unidades.</p>`;
-  validar();
-  let r;
-  try { r = await enviarFoto(`/api/etiqueta?hoy=${hoy()}`, archivo); }
-  catch (err) { r = { ok:false, error:err.message }; }
-  W.leyendo = false;
-  const img = $("#fechaLectura img").outerHTML;
-  if (!r.ok) {
-    W.manual = true;
-    $("#fechaLectura").innerHTML = img + `<div class="error">${esc(r.error)}</div>`;
-    mostrarCampoFecha({ alertas:[], info:[], fecha_precargada:null, revisar:true });
-    return;
-  }
-  W.lectura = r;
-  $("#fechaLectura").innerHTML = img + `<p class="leido">${r.texto_fecha
-    ? `La IA leyó: «${esc(r.texto_fecha)}»` : "La IA no encontró una fecha de vencimiento en la foto."}</p>` +
-    (r.aviso_simulacion ? `<div class="info">🧪 ${esc(r.aviso_simulacion)}</div>` : "") +
-    (r.modo === "ejemplo" ? `<div class="info">${esc(r.aviso)}</div>` : "");
-  // Si en la foto de la fecha también se ve el código de barras, el producto se elige solo
-  if (r.codigo_barras?.producto && !W.producto) {
-    await Catalogo.cargar(true);
-    selector.elegir(Catalogo.porId(r.codigo_barras.producto.producto_id) || r.codigo_barras.producto, "codigo");
-  } else {
-    evaluarFecha();
-  }
-});
-
-async function evaluarFecha() {
-  if (!W.lectura) return;
-  // Las alertas dependen de la vida útil del producto: sin producto se usa la evaluación general
-  let ev = W.lectura;
-  if (W.producto) {
-    try { ev = await api(`/api/lecturas/${W.lectura.lectura_id}/evaluar?producto_id=${W.producto.producto_id}&hoy=${hoy()}`); }
-    catch (err) { ev = W.lectura; }
-  }
-  mostrarCampoFecha(ev);
-}
-
-function mostrarCampoFecha(ev) {
-  W.evaluacion = ev;
-  const campo = $("#fechaFinal");
-  const escrita = campo.dataset.tocada === "1" ? campo.value : null;   // no pisar lo que la persona ya escribió
-  $("#fechaAvisos").innerHTML =
-    (ev.alertas || []).map(a => `<div class="alerta">⚠ ${esc(a)}</div>`).join("") +
-    (ev.info || []).map(a => `<div class="info">${esc(a)}</div>`).join("") +
-    (W.lectura && !W.producto ? `<div class="info">Al elegir el producto se revisa la fecha según su vida útil.</div>` : "");
-  $("#fechaEtiqueta").innerHTML = ev.revisar
-    ? "<b>Escribe la fecha mirando el envase</b>" : "Fecha de vencimiento <small>(compárala con el envase)</small>";
-  campo.classList.toggle("pendiente", !!ev.revisar && !escrita);
-  campo.value = escrita ?? (ev.fecha_precargada || "");
-  $("#fechaCampo").hidden = false;
-  validar();
-}
-
-$("#fechaFinal").addEventListener("input", e => {
-  e.target.dataset.tocada = "1";
-  e.target.classList.toggle("pendiente", !e.target.value);
-  validar();
-});
-$("#aMano").addEventListener("click", () => {
-  Object.assign(W, { lectura:null, leyendo:false, manual:true });
-  $("#fechaInicio").hidden = true;
-  $("#fechaLectura").innerHTML = "";
-  mostrarCampoFecha({ alertas:[], info:["Sin foto: la fecha queda como la escribas."], fecha_precargada:null, revisar:true });
-  $("#fechaFinal").focus();
-});
-$("#otraFoto").addEventListener("click", () => $("#fotoFecha").click());
-$("#cantidad").addEventListener("input", validar);
-
-function validar() {
-  const fecha = $("#fechaFinal").value, cant = +$("#cantidad").value;
-  const tieneFecha = !$("#fechaCampo").hidden && !!fecha;
-  $("#paso2").classList.toggle("listo", tieneFecha);
-  $("#paso3").classList.toggle("listo", cant >= 1);
-  const falta = [];
-  if (!W.producto) falta.push("el producto");
-  if (W.leyendo) falta.push("que la IA termine de leer la fecha");
-  else if (!tieneFecha) falta.push("la fecha de vencimiento");
-  if (!(cant >= 1)) falta.push("las unidades");
-  $("#falta").textContent = falta.length ? "Falta: " + falta.join(", ") + "." : "Todo listo.";
-  $("#btnCrear").disabled = falta.length > 0;
-}
-
-$("#btnCrear").addEventListener("click", async () => {
-  const fecha = $("#fechaFinal").value, cantidad = +$("#cantidad").value, p = W.producto;
-  $("#btnCrear").disabled = true;
-  try {
-    const r = W.lectura
-      ? await postJSON(`/api/lecturas/${W.lectura.lectura_id}/confirmar`, {
-          producto_id:p.producto_id, producto_origen:W.via, fecha, fecha_mostrada:W.evaluacion?.fecha_precargada ?? null,
-          origen:"app", crear_lote:true, cantidad, hoy:hoy() })
-      : await postJSON("/api/lotes", { producto_id:p.producto_id, fecha, cantidad, hoy:hoy() });
-    reiniciarCarga();
-    $("#resultadoCarga").innerHTML = `<div class="card ok">
-      <b>Lote ${esc(r.lote_id)} creado:</b> ${esc(p.nombre)} · ${cantidad} u. · vence ${esc(fechaLarga(fecha))}.
-      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
-        <button class="btn" onclick="$('#resultadoCarga').innerHTML=''; window.scrollTo(0,0)">Cargar otro lote</button>
-        <a class="btn btn-sec" href="#hoy">Ver qué hacer hoy</a></div></div>`;
-    $("#resultadoCarga").scrollIntoView({ behavior:"smooth" });
-    cargarTablero();
-  } catch (err) {
-    $("#falta").innerHTML = `<span class="error" style="display:block">${esc(err.message)}</span>`;
-    $("#btnCrear").disabled = false;
-  }
-});
-
-function reiniciarCarga() {
-  Object.assign(W, { lectura:null, leyendo:false, manual:false, evaluacion:null });
-  selector.limpiar();
-  $("#fechaInicio").hidden = false; $("#fechaCampo").hidden = true; $("#fechaLectura").innerHTML = "";
-  $("#fechaFinal").value = ""; delete $("#fechaFinal").dataset.tocada;
-  $("#cantidad").value = "";
-  validar();
-}
-
-// ================================================== CATÁLOGO
-async function pintarCatalogo() {
-  await Catalogo.cargar(true);
-  const q = $("#catBuscar").value;
-  const lista = q.trim() ? Catalogo.buscar(q, 200) : Catalogo.lista.slice(-200).reverse();
-  const conCodigo = Catalogo.lista.filter(p => p.codigo_barras).length;
-  $("#catResumen").textContent = `${Catalogo.lista.length} productos, ${conCodigo} con código de barras.` +
-    " Si un producto no trae vida útil, se usa la típica de su categoría.";
-  $("#catTabla").innerHTML = lista.map(p => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.categoria)}</td>
-    <td>${esc(p.codigo_barras || "—")}</td><td>${p.vida_util_dias} días</td></tr>`).join("");
-}
-$("#catBuscar").addEventListener("input", pintarCatalogo);
-
-$("#archivoCatalogo").addEventListener("change", e => {
-  const archivo = e.target.files[0];
-  e.target.value = "";
-  if (archivo) importar(archivo, false);
-});
-
-async function importar(archivo, confirmar) {
-  const caja = $("#importacion");
-  const fd = new FormData(); fd.append("archivo", archivo);
-  caja.innerHTML = `<p class="leido">${confirmar ? "Importando…" : "Leyendo el archivo…"}</p>`;
-  try {
-    const r = await api(`/api/catalogo/importar?confirmar=${confirmar}`, { method:"POST", body:fd });
-    if (r.importado) {
-      caja.innerHTML = `<div class="ok">${r.productos_nuevos} productos agregados al catálogo.</div>`;
-      pintarCatalogo();
-      return;
-    }
-    const cols = Object.entries(r.columnas_detectadas).map(([k, v]) => `<li>${esc(k)} ← columna «${esc(v)}»</li>`).join("");
-    caja.innerHTML = `<p><b>Vista previa de «${esc(archivo.name)}»</b></p><ul class="leido">${cols}</ul>
-      ${r.aviso ? `<div class="info">${esc(r.aviso)}</div>` : ""}
-      <p><b>${r.productos_nuevos}</b> productos nuevos (${r.con_codigo_barras} con código de barras) ·
-         ${r.ya_existian} ya estaban · ${r.filas_sin_nombre} filas sin nombre.</p>
-      <p class="leido">Ejemplos: ${r.muestra.map(m => `${esc(m.nombre)} (${esc(m.categoria)})`).join(" · ")}</p>
-      <div style="display:flex; gap:8px; flex-wrap:wrap">
-        ${r.productos_nuevos ? `<button class="btn" id="btnImportar">Importar ${r.productos_nuevos} productos</button>` : ""}
-        <button class="btn btn-sec" id="btnCancelarImp">Cancelar</button></div>`;
-    $("#btnCancelarImp").onclick = () => (caja.innerHTML = "");
-    if (r.productos_nuevos) $("#btnImportar").onclick = () => importar(archivo, true);
-  } catch (err) { caja.innerHTML = `<div class="error">${esc(err.message)}</div>`; }
-}
-
-// ================================================== inicio
-mostrarVista();
-cargarTablero();
-validar();
-</script>
+<script src="/static/vistas.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/recorrido.js"></script>
 </body>
 </html>

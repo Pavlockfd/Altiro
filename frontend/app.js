@@ -1,0 +1,479 @@
+// ============================================================================================================
+// LÓGICA del tablero de AlTiro: llamadas a la API, reglas y estado. No arma HTML: eso es de vistas.js.
+// Encuentra los elementos por los id de index.html y por los data-accion / js-* de las vistas (ver CONTRATO.md).
+// ============================================================================================================
+
+const hoy = diaPrueba;   // fecha de análisis: la real o la fijada en el panel de pruebas
+franjaPrueba();
+
+// ================================================== navegación por pestañas
+function mostrarVista() {
+  const vista = (location.hash || "#hoy").slice(1);
+  document.querySelectorAll("main > section[data-vista]").forEach(s => (s.hidden = s.dataset.vista !== vista));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activa", a.dataset.vista === vista));
+  if (vista === "hoy") { cargarTablero(); pintarBienvenida(); }
+  if (vista === "catalogo") { pintarCatalogo(); cargarLocal(); pintarVentas(); }
+  if (vista === "resultados") { cargarTablero(); pintarResultados(); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", mostrarVista);
+
+// ================================================== HOY
+// Arriba, la guía: una tarea a la vez (primero retirar lo vencido, después decidir qué hacer con lo que está en
+// riesgo), con el siguiente paso siempre a la vista. Abajo, las mismas tareas en lista y el inventario completo.
+// lista=false: solo se repinta la guía (para no borrar lo que la persona está viendo en la lista).
+async function cargarTablero({ lista = true } = {}) {
+  const r = await api(`/api/riesgo?hoy=${hoy()}`);
+  LOTES = Object.fromEntries(r.lotes.map(l => [l.lote_id, l]));
+  $("#kpis").innerHTML = Vistas.kpis(r.resumen);
+  $("#enJuego").innerHTML = Vistas.enJuego(r.resumen);
+  const cuenta = { vencido:0, rojo:0, amarillo:0, verde:0 };
+  r.lotes.forEach(l => cuenta[l.nivel]++);
+  $("#estado").innerHTML = Vistas.estadoTienda(cuenta);
+  pintarSemana(r.lotes);
+  TAREAS = tareasDelDia(r.lotes);
+  pintarGuia();
+  if (!lista) return;
+  const vencidos = r.lotes.filter(l => l.nivel === "vencido");
+  const enRiesgo = r.lotes.filter(l => l.nivel === "rojo" || l.nivel === "amarillo");
+  $("#retirar").hidden = !vencidos.length;
+  $("#retirar").innerHTML = vencidos.length
+    ? Vistas.tituloRetirar(vencidos.length) + vencidos.map(Vistas.loteVencido).join("") : "";
+  $("#lotes").innerHTML = enRiesgo.length ? enRiesgo.map(Vistas.loteEnRiesgo).join("") : Vistas.sinRiesgo();
+  $("#listaTitulo").textContent = Vistas.tituloLista(vencidos.length + enRiesgo.length);
+  $("#inventarioTitulo").textContent = Vistas.tituloInventario(r.lotes.length);
+  $("#inventarioTabla").innerHTML = r.lotes.map(Vistas.filaInventario).join("");
+}
+let LOTES = {}, TAREAS = [];
+
+// Lo que vence en los próximos 7 días: unidades por día (los vencidos no: esos ya son tareas)
+let SEMANA = {};
+function pintarSemana(lotes) {
+  const base = new Date(hoy() + "T12:00"), dias = [];
+  SEMANA = {};
+  for (let i = 0; i < 7; i++) {
+    const f = new Date(base); f.setDate(base.getDate() + i);
+    const iso = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+    const del_dia = lotes.filter(l => l.fecha_vencimiento === iso && l.nivel !== "vencido");
+    SEMANA[iso] = del_dia;
+    const etiqueta = i === 0 ? "Hoy" : i === 1 ? "Mañana" : f.toLocaleDateString("es-CL", { weekday:"short" }).replace(".", "");
+    dias.push({ id:iso, etiqueta, valor:del_dia.reduce((s, l) => s + l.cantidad, 0), destacada:del_dia.some(l => l.nivel === "rojo"),
+                tip:`${fechaLarga(iso)}: ${del_dia.length ? del_dia.map(l => l.nombre).slice(0, 4).join(", ") + (del_dia.length > 4 ? "…" : "") : "nada"}` });
+  }
+  $("#semana").innerHTML = Vistas.semana(dias);
+}
+
+// ---------------------------------------------- la guía del día
+// El avance se guarda en el navegador por día (así "Tarea 3 de 7" no se pierde al recargar la página).
+const Guia = {
+  clave: nombre => `altiro_guia_${nombre}_${hoy()}`,
+  leer(nombre) {
+    try { return new Set(JSON.parse(localStorage.getItem(Guia.clave(nombre)) || "[]")); } catch { return new Set(); }
+  },
+  guardar(nombre, conjunto) { localStorage.setItem(Guia.clave(nombre), JSON.stringify([...conjunto])); },
+  agregar(nombre, id) { const c = Guia.leer(nombre); c.add(id); Guia.guardar(nombre, c); },
+  despues: null,   // tras aprobar: { piezas, lote, tipo, dia } para mostrar "Ahora haz esto"
+  aviso: "",       // mensaje corto sobre la tarea recién hecha
+};
+
+// Tareas pendientes: cada lote vencido (retirarlo) y cada lote en riesgo sin una decisión vigente.
+// Un lote en riesgo queda resuelto si se aprobó alguna acción, si se descartaron todas o si se marcó "Listo".
+function tareasDelDia(lotes) {
+  const revisados = Guia.leer("revisados"), tareas = [];
+  for (const l of lotes) {
+    if (l.nivel === "vencido") { tareas.push({ tipo:"retirar", lote:l }); continue; }
+    if (l.nivel !== "rojo" && l.nivel !== "amarillo") continue;
+    const decididas = l.acciones.filter(a => a.decision && a.decision_vigente);
+    const resuelta = decididas.some(a => a.decision.decision !== "descartada")
+      || (l.acciones.length > 0 && decididas.length === l.acciones.length) || revisados.has(l.lote_id);
+    if (!resuelta) tareas.push({ tipo:"decidir", lote:l, descartadas:decididas.length,
+                                 opciones:l.acciones.filter(a => !(a.decision && a.decision_vigente)) });
+  }
+  return tareas;
+}
+
+function pintarGuia() {
+  const vistas = Guia.leer("vistas");                 // todas las tareas que hubo hoy (para "Tarea X de N")
+  TAREAS.forEach(t => vistas.add(t.lote.lote_id));
+  Guia.guardar("vistas", vistas);
+  const saltadas = Guia.leer("saltadas");
+  const activas = TAREAS.filter(t => !saltadas.has(t.lote.lote_id));
+  const total = vistas.size, hechas = total - TAREAS.length;
+  const minutos = activas.reduce((m, t) => m + (t.tipo === "retirar" ? 2 : 1), 0);
+  $("#guiaResumen").innerHTML = Vistas.guiaResumen(activas.length, TAREAS.length - activas.length, minutos, hechas);
+
+  let html = Guia.aviso ? Vistas.mensaje("ok", esc(Guia.aviso)) : "";
+  Guia.aviso = "";
+  if (Guia.despues) {
+    const d = Guia.despues;
+    html = Vistas.siguientePaso(d.piezas, d.lote, d.tipo, d.dia);
+  } else if (activas.length) {
+    const t = activas[0];
+    html += Vistas.guiaAvance(hechas + 1, total)
+      + (t.tipo === "retirar" ? Vistas.tareaRetirar(t.lote) : Vistas.tareaDecidir(t.lote, t.opciones, t.descartadas));
+  } else {
+    html += Vistas.guiaFin(hechas, TAREAS.length);
+  }
+  $("#guia").innerHTML = html;
+}
+
+const subirAGuia = () => $("#guia").scrollIntoView({ behavior:"smooth", block:"start" });
+
+// ---------------------------------------------- bienvenida (hasta que la persona la oculte)
+async function pintarBienvenida() {
+  const caja = $("#bienvenida");
+  if (localStorage.getItem("altiro_bienvenida") === "oculta") { caja.hidden = true; return; }
+  const [local, , vtas, ia] = await Promise.all([api("/api/local").catch(() => ({})), Catalogo.cargar(true).catch(() => {}),
+    api(`/api/ventas/resumen?hoy=${hoy()}`).catch(() => ({})), api("/api/uso-ia").catch(() => ({}))]);
+  caja.innerHTML = Vistas.bienvenida({ nombre:local.nombre, productos:Catalogo.lista.length,
+                                       ventasDias:vtas.dias || 0, demo:!!ia.panel_pruebas,
+                                       primerLote:localStorage.getItem("altiro_primer_lote") === "1" });
+  caja.hidden = false;
+}
+
+const salida = (cont, html) => { const s = $(".js-salida", cont); if (s) s.innerHTML = html; };
+
+$("#vista-hoy").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-decision], button[data-accion]");
+  if (!b) return;
+  const generales = {
+    "ver-dia": () => {
+      $(".col.elegida")?.classList.remove("elegida");
+      b.classList.add("elegida");
+      $(".js-dia-detalle").innerHTML = Vistas.detalleDia(fechaLarga(b.dataset.id), SEMANA[b.dataset.id] || []);
+    },
+    "siguiente-tarea": async () => { Guia.despues = null; await cargarTablero(); subirAGuia(); },
+    "retomar": () => { Guia.guardar("saltadas", new Set()); pintarGuia(); },
+    "cerrar-bienvenida": () => { localStorage.setItem("altiro_bienvenida", "oculta"); $("#bienvenida").hidden = true; },
+  };
+  if (generales[b.dataset.accion]) return generales[b.dataset.accion]();
+  const cont = b.closest("[data-lote]");
+  const lote = LOTES[cont?.dataset.lote];
+  if (!lote) return;
+
+  if (b.dataset.decision) return decidir(b, cont, lote);
+  const acciones = {
+    "saltar": () => { Guia.agregar("saltadas", lote.lote_id); Guia.aviso = `${lote.nombre}: lo dejaste para más tarde.`;
+                      pintarGuia(); subirAGuia(); },
+    "revisado": async () => { Guia.agregar("revisados", lote.lote_id); Guia.aviso = `✔ ${lote.nombre}: listo.`;
+                              await cargarTablero(); subirAGuia(); },
+    "contar": () => { $(".js-conteo", cont).innerHTML = Vistas.formConteo(lote); $(".js-cantidad", cont).focus(); },
+    "cancelar-conteo": () => ($(".js-conteo", cont).innerHTML = ""),
+    "guardar-conteo": () => guardarConteo(b, cont, lote),
+    "retirar": () => cerrarVencido(b, cont, lote, "retirado"),
+    "ya-no-quedaban": () => cerrarVencido(b, cont, lote, "agotado"),
+  };
+  acciones[b.dataset.accion]?.();
+});
+
+// Aprobar / descartar / marcar hecho una acción sugerida. Una decisión por acción.
+async function decidir(b, cont, lote) {
+  const acc = b.closest(".acc");
+  acc.querySelectorAll("button").forEach(x => (x.disabled = true));
+  try {
+    const r = await postJSON("/api/decisiones", { lote_id:lote.lote_id, accion_tipo:acc.dataset.tipo,
+                                                  decision:b.dataset.decision, hoy:hoy() });
+    if (cont.closest("#guia")) {   // en la guía: aprobar muestra "Ahora haz esto"; descartar pasa a la otra opción
+      if (r.piezas) Guia.despues = { piezas:r.piezas, lote, tipo:acc.dataset.tipo, dia:r.hoy };
+      else if (b.dataset.decision === "descartada") Guia.aviso = `${lote.nombre}: opción descartada.`;
+      await cargarTablero();
+      return subirAGuia();
+    }
+    salida(cont, r.piezas ? Vistas.piezas(r.piezas, lote, acc.dataset.tipo, r.hoy)
+                          : Vistas.decisionRegistrada(b.dataset.decision));
+    cargarTablero({ lista:false });   // la guía se pone al día sin borrar lo que se ve en la lista
+  } catch (err) {
+    salida(cont, Vistas.mensaje("error", esc(err.message)));
+    acc.querySelectorAll("button").forEach(x => (x.disabled = false));
+  }
+}
+
+// "Quedan X": el conteo reemplaza al stock estimado. 0 cierra el lote como agotado.
+async function guardarConteo(b, cont, lote) {
+  const valor = $(".js-cantidad", cont).value.trim();
+  if (valor === "" || !Number.isInteger(+valor) || +valor < 0)
+    return salida(cont, Vistas.mensaje("error", "Escribe cuántas unidades quedan (0 o más)."));
+  b.disabled = true;
+  try {
+    await postJSON(`/api/lotes/${encodeURIComponent(lote.lote_id)}/conteo`, { cantidad:+valor, hoy:hoy() });
+    await cargarTablero();
+  } catch (err) {
+    salida(cont, Vistas.mensaje("error", esc(err.message)));
+    b.disabled = false;
+  }
+}
+
+// Vencido: "Retirado" exige escribir cuántas se botaron (es la merma real); "Ya no quedaban" lo cierra sin merma.
+async function cerrarVencido(b, cont, lote, motivo) {
+  let botadas = 0, donadas = 0;
+  if (motivo === "retirado") {
+    const vb = $(".js-botadas", cont).value.trim(), vd = $(".js-donadas", cont).value.trim() || "0";
+    if (vb === "") return salida(cont, Vistas.mensaje("error", "Escribe cuántas unidades se botaron (0 si ninguna)."));
+    botadas = +vb; donadas = +vd;
+    if (![botadas, donadas].every(n => Number.isInteger(n) && n >= 0))
+      return salida(cont, Vistas.mensaje("error", "Las unidades deben ser números enteros, 0 o más."));
+  }
+  cont.querySelectorAll("button").forEach(x => (x.disabled = true));
+  try {
+    await postJSON(`/api/lotes/${encodeURIComponent(lote.lote_id)}/cierre`, { motivo, botadas, donadas, hoy:hoy() });
+    Guia.aviso = `✔ ${lote.nombre}: retiro registrado.`;
+    await cargarTablero();
+    if (cont.closest("#guia")) subirAGuia();
+  } catch (err) {
+    salida(cont, Vistas.mensaje("error", esc(err.message)));
+    cont.querySelectorAll("button").forEach(x => (x.disabled = false));
+  }
+}
+
+// ================================================== CARGAR LOTE
+// Requisitos para crear el lote: producto, fecha y unidades. El botón dice qué falta.
+const W = { producto:null, via:null, lectura:null, leyendo:false, manual:false, evaluacion:null, inicio:null };
+// Tiempo de carga: corre desde el primer paso (foto, producto, fecha a mano o unidades) hasta crear el lote
+const empezar = () => { W.inicio ??= Date.now(); };
+const segundosCarga = () => W.inicio ? (Date.now() - W.inicio) / 1000 : null;
+const selector = selectorProducto($("#selector"), {
+  alCambiar(p, via) {
+    W.producto = p; W.via = via;
+    if (p) empezar();
+    $("#paso1").classList.toggle("listo", !!p);
+    if (W.lectura) evaluarFecha(); else validar();
+  },
+});
+
+$("#fotoFecha").addEventListener("change", async e => {
+  const archivo = e.target.files[0];
+  e.target.value = "";
+  if (!archivo) return;
+  empezar();
+  Object.assign(W, { lectura:null, leyendo:true, manual:false, evaluacion:null });
+  $("#fechaInicio").hidden = true; $("#fechaCampo").hidden = true;
+  $("#fechaFinal").value = ""; delete $("#fechaFinal").dataset.tocada;
+  $("#fechaLectura").innerHTML = Vistas.fotoLeyendo(URL.createObjectURL(archivo));
+  validar();
+  let r;
+  try { r = await enviarFoto(`/api/etiqueta?hoy=${hoy()}`, archivo); }
+  catch (err) { r = { ok:false, error:err.message }; }
+  W.leyendo = false;
+  const img = $("#fechaLectura img").outerHTML;
+  if (!r.ok) {
+    W.manual = true;
+    $("#fechaLectura").innerHTML = Vistas.fotoError(img, r.error);
+    mostrarCampoFecha({ alertas:[], info:[], fecha_precargada:null, revisar:true });
+    return;
+  }
+  W.lectura = r;
+  $("#fechaLectura").innerHTML = Vistas.fotoLeida(img, r);
+  // Si en la foto de la fecha también se ve el código de barras, el producto se elige solo
+  if (r.codigo_barras?.producto && !W.producto) {
+    await Catalogo.cargar(true);
+    selector.elegir(Catalogo.porId(r.codigo_barras.producto.producto_id) || r.codigo_barras.producto, "codigo");
+  } else {
+    evaluarFecha();
+  }
+});
+$("#fechaLectura").addEventListener("click", e => {
+  const img = e.target.closest("[data-accion=ampliar]");
+  if (img) window.open(img.src);
+});
+
+async function evaluarFecha() {
+  if (!W.lectura) return;
+  // Las alertas dependen de la vida útil del producto: sin producto se usa la evaluación general
+  let ev = W.lectura;
+  if (W.producto) {
+    try { ev = await api(`/api/lecturas/${W.lectura.lectura_id}/evaluar?producto_id=${W.producto.producto_id}&hoy=${hoy()}`); }
+    catch (err) { ev = W.lectura; }
+  }
+  mostrarCampoFecha(ev);
+}
+
+// Regla clave: si hay alertas, la fecha NO se precarga (la persona la escribe mirando el envase).
+function mostrarCampoFecha(ev) {
+  W.evaluacion = ev;
+  const campo = $("#fechaFinal");
+  const escrita = campo.dataset.tocada === "1" ? campo.value : null;   // no pisar lo que la persona ya escribió
+  $("#fechaAvisos").innerHTML = Vistas.avisosFecha(ev, !!W.lectura && !W.producto);
+  $("#fechaEtiqueta").innerHTML = Vistas.etiquetaFecha(ev.revisar);
+  campo.classList.toggle("pendiente", !!ev.revisar && !escrita);
+  campo.value = escrita ?? (ev.fecha_precargada || "");
+  $("#fechaCampo").hidden = false;
+  validar();
+}
+
+$("#fechaFinal").addEventListener("input", e => {
+  e.target.dataset.tocada = "1";
+  e.target.classList.toggle("pendiente", !e.target.value);
+  validar();
+});
+$("#aMano").addEventListener("click", () => {
+  empezar();
+  Object.assign(W, { lectura:null, leyendo:false, manual:true });
+  $("#fechaInicio").hidden = true;
+  $("#fechaLectura").innerHTML = "";
+  mostrarCampoFecha({ alertas:[], info:["Sin foto: la fecha queda como la escribas."], fecha_precargada:null, revisar:true });
+  $("#fechaFinal").focus();
+});
+$("#otraFoto").addEventListener("click", () => $("#fotoFecha").click());
+$("#cantidad").addEventListener("input", () => { empezar(); validar(); });
+
+function validar() {
+  const fecha = $("#fechaFinal").value, cant = +$("#cantidad").value;
+  const tieneFecha = !$("#fechaCampo").hidden && !!fecha;
+  $("#paso2").classList.toggle("listo", tieneFecha);
+  $("#paso3").classList.toggle("listo", cant >= 1);
+  const falta = [];
+  if (!W.producto) falta.push("el producto");
+  if (W.leyendo) falta.push("que la IA termine de leer la fecha");
+  else if (!tieneFecha) falta.push("la fecha de vencimiento");
+  if (!(cant >= 1)) falta.push("las unidades");
+  $("#falta").textContent = Vistas.falta(falta);
+  $("#btnCrear").disabled = falta.length > 0;
+}
+
+$("#btnCrear").addEventListener("click", async () => {
+  const fecha = $("#fechaFinal").value, cantidad = +$("#cantidad").value, p = W.producto;
+  $("#btnCrear").disabled = true;
+  try {
+    const r = W.lectura
+      ? await postJSON(`/api/lecturas/${W.lectura.lectura_id}/confirmar`, {
+          producto_id:p.producto_id, producto_origen:W.via, fecha, fecha_mostrada:W.evaluacion?.fecha_precargada ?? null,
+          origen:"app", crear_lote:true, cantidad, segundos_carga:segundosCarga(), hoy:hoy() })
+      : await postJSON("/api/lotes", { producto_id:p.producto_id, fecha, cantidad, segundos_carga:segundosCarga(), hoy:hoy() });
+    reiniciarCarga();
+    localStorage.setItem("altiro_primer_lote", "1");
+    $("#resultadoCarga").innerHTML = Vistas.loteCreado(r, p, cantidad, fecha);
+    $("#resultadoCarga").scrollIntoView({ behavior:"smooth" });
+    cargarTablero();
+  } catch (err) {
+    $("#falta").innerHTML = Vistas.errorCrear(err.message);
+    $("#btnCrear").disabled = false;
+  }
+});
+$("#resultadoCarga").addEventListener("click", e => {
+  if (!e.target.closest("[data-accion=otro-lote]")) return;
+  $("#resultadoCarga").innerHTML = "";
+  window.scrollTo(0, 0);
+});
+
+function reiniciarCarga() {
+  Object.assign(W, { lectura:null, leyendo:false, manual:false, evaluacion:null });
+  selector.limpiar();
+  W.inicio = null;   // después de limpiar: limpiar() avisa "sin producto" y no debe reiniciar el reloj
+  $("#fechaInicio").hidden = false; $("#fechaCampo").hidden = true; $("#fechaLectura").innerHTML = "";
+  $("#fechaFinal").value = ""; delete $("#fechaFinal").dataset.tocada;
+  $("#cantidad").value = "";
+  validar();
+}
+
+// ================================================== DATOS DEL LOCAL (en la pestaña Catálogo)
+async function cargarLocal() {
+  const d = await api("/api/local").catch(() => ({}));
+  $("#localNombre").value = d.nombre || "";
+  $("#localEstado").innerHTML = "";
+}
+$("#localGuardar").addEventListener("click", async () => {
+  try {
+    await api("/api/local", { method:"PUT", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ nombre:$("#localNombre").value }) });
+    $("#localEstado").innerHTML = Vistas.localGuardado();
+  } catch (err) { $("#localEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+});
+
+// ================================================== VENTAS (en Mi local)
+// Planilla de la caja (vista previa y luego guardar) o venta anotada a mano.
+async function pintarVentas() {
+  const [r, ia] = await Promise.all([api(`/api/ventas/resumen?hoy=${hoy()}`).catch(() => ({ dias:0 })),
+                                     api("/api/uso-ia").catch(() => ({}))]);
+  $("#ventasEstado").innerHTML = Vistas.ventasEstado(r, !!ia.panel_pruebas);
+  if (!$("#ventaFecha").value) $("#ventaFecha").value = hoy();
+  $("#ventaFecha").max = hoy();
+}
+let archivoVentas = null, productoVenta = null;
+$("#archivoVentas").addEventListener("change", e => {
+  archivoVentas = e.target.files[0];
+  e.target.value = "";
+  if (archivoVentas) importarVentas(false);
+});
+$("#importacionVentas").addEventListener("click", e => {
+  const b = e.target.closest("[data-accion]");
+  if (b?.dataset.accion === "importar-ventas") importarVentas(true);
+  if (b?.dataset.accion === "cancelar-ventas") $("#importacionVentas").innerHTML = "";
+});
+async function importarVentas(confirmar) {
+  const caja = $("#importacionVentas");
+  const fd = new FormData(); fd.append("archivo", archivoVentas);
+  caja.innerHTML = Vistas.cargando(confirmar ? "Guardando…" : "Leyendo la planilla…");
+  try {
+    const r = await api(`/api/ventas/importar?confirmar=${confirmar}&hoy=${hoy()}`, { method:"POST", body:fd });
+    caja.innerHTML = r.importado ? Vistas.ventasImportadas(r) : Vistas.vistaPreviaVentas(archivoVentas.name, r);
+    if (r.importado) pintarVentas();
+  } catch (err) { caja.innerHTML = Vistas.mensaje("error", esc(err.message)); }
+}
+const selectorVenta = selectorProducto($("#ventaSelector"), { alCambiar(p) { productoVenta = p; } });
+$("#ventaGuardar").addEventListener("click", async () => {
+  const unidades = $("#ventaUnidades").value.trim(), fecha = $("#ventaFecha").value;
+  if (!productoVenta) return ($("#ventaEstado").innerHTML = Vistas.mensaje("error", "Elige el producto."));
+  if (unidades === "" || !(+unidades >= 0))
+    return ($("#ventaEstado").innerHTML = Vistas.mensaje("error", "Escribe cuántas unidades vendiste (0 o más)."));
+  try {
+    await postJSON("/api/ventas", { producto_id:productoVenta.producto_id, unidades:+unidades, fecha, hoy:hoy() });
+    $("#ventaEstado").innerHTML = Vistas.ventaGuardada(productoVenta.nombre, +unidades, fecha);
+    $("#ventaUnidades").value = ""; selectorVenta.limpiar(); productoVenta = null;
+    pintarVentas();
+  } catch (err) { $("#ventaEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+});
+
+// ================================================== RESULTADOS
+async function pintarResultados() {
+  try {
+    const r = await api(`/api/resultados?hoy=${hoy()}&dias=${$("#resDias").value}`);
+    $("#resHeroe").innerHTML = Vistas.resHeroe(r, +$("#resDias").value);
+    $("#resGrafico").innerHTML = Vistas.resGraficoDias(r.serie);
+    $("#resGraficoCat").innerHTML = Vistas.resGraficoCategorias(r.por_categoria);
+    $("#resKpis").innerHTML = Vistas.resKpis(r);
+    $("#resSerie").innerHTML = Vistas.resSerie(r.serie);
+    $("#resCategorias").innerHTML = Vistas.resCategorias(r.por_categoria);
+    $("#resRetiros").innerHTML = Vistas.resRetiros(r.retiros);
+    $("#resNotas").innerHTML = Vistas.resNotas(r.notas);
+  } catch (err) { $("#resKpis").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+}
+$("#resDias").addEventListener("change", pintarResultados);
+
+// ================================================== CATÁLOGO
+async function pintarCatalogo() {
+  await Catalogo.cargar(true);
+  const q = $("#catBuscar").value;
+  const lista = q.trim() ? Catalogo.buscar(q, 200) : Catalogo.lista.slice(-200).reverse();
+  $("#catResumen").textContent = Vistas.resumenCatalogo(Catalogo.lista.length,
+                                                         Catalogo.lista.filter(p => p.codigo_barras).length);
+  $("#catTabla").innerHTML = lista.map(Vistas.filaCatalogo).join("");
+}
+$("#catBuscar").addEventListener("input", pintarCatalogo);
+
+let archivoCatalogo = null;
+$("#archivoCatalogo").addEventListener("change", e => {
+  archivoCatalogo = e.target.files[0];
+  e.target.value = "";
+  if (archivoCatalogo) importar(false);
+});
+$("#importacion").addEventListener("click", e => {
+  const b = e.target.closest("[data-accion]");
+  if (b?.dataset.accion === "importar") importar(true);
+  if (b?.dataset.accion === "cancelar-importar") $("#importacion").innerHTML = "";
+});
+
+// Sin confirmar: vista previa. Confirmando: agrega los productos al catálogo.
+async function importar(confirmar) {
+  const caja = $("#importacion");
+  const fd = new FormData(); fd.append("archivo", archivoCatalogo);
+  caja.innerHTML = Vistas.cargando(confirmar ? "Importando…" : "Leyendo el archivo…");
+  try {
+    const r = await api(`/api/catalogo/importar?confirmar=${confirmar}`, { method:"POST", body:fd });
+    if (r.importado) { caja.innerHTML = Vistas.importado(r.productos_nuevos); pintarCatalogo(); return; }
+    caja.innerHTML = Vistas.vistaPrevia(archivoCatalogo.name, r);
+  } catch (err) { caja.innerHTML = Vistas.mensaje("error", esc(err.message)); }
+}
+
+// ================================================== inicio
+mostrarVista();
+validar();
