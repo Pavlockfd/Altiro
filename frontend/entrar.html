@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · AlTiro</title>
+<link rel="stylesheet" href="/static/comun.css">
+<style>
+  /* Estructura mínima: el diseño final es de diseño (ver CONTRATO.md) */
+  .entrar { max-width:380px; margin:12vh auto 0; }
+  .entrar input[type=password] { font:inherit; width:100%; box-sizing:border-box; min-height:44px; padding:8px 12px;
+                                 border:1px solid var(--line); border-radius:8px; }
+</style>
+</head>
+<body>
+<main>
+  <form class="card entrar" id="formEntrar">
+    <h1>AlTiro</h1>
+    <p class="ayuda">Escribe la clave del local para entrar.</p>
+    <label class="campo">Clave
+      <input type="password" id="clave" autocomplete="current-password" required maxlength="200" autofocus>
+    </label>
+    <div id="estado" role="alert"></div>
+    <p><button class="btn btn-ancho" id="entrar" type="submit">Entrar</button></p>
+  </form>
+</main>
+<script src="/static/comun.js"></script>
+<script>
+// Solo se vuelve a una página de esta misma app (nunca a otro sitio: "//otro.cl" o "https://..." se ignoran)
+function destino() {
+  const v = new URLSearchParams(location.search).get("volver") || "/";
+  return /^\/(?![\/\\])/.test(v) ? v : "/";
+}
+
+(async () => {
+  try {
+    const s = await api("/api/sesion");
+    if (!s.requiere_clave || s.activa) location.replace(destino());
+  } catch {}
+})();
+
+document.getElementById("formEntrar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const boton = document.getElementById("entrar"), estado = document.getElementById("estado");
+  boton.disabled = true;
+  estado.innerHTML = "";
+  try {
+    await postJSON("/api/sesion", { clave: document.getElementById("clave").value });
+    location.replace(destino());
+  } catch (e) {
+    estado.innerHTML = `<div class="error">${esc(e.message)}</div>`;
+    document.getElementById("clave").select();
+  } finally {
+    boton.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

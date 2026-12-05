@@ -15,15 +15,26 @@ import io
 import re
 import threading
 import unicodedata
+import zipfile
 from pathlib import Path
 
 import pandas as pd
+
+from . import archivos
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 ARCHIVO_BASE = DATA / "productos.csv"
 ARCHIVO_IMPORTADO = DATA / "catalogo_importado.csv"
 COLUMNAS = ["producto_id", "nombre", "categoria", "codigo_barras", "costo", "precio", "vida_util_dias",
             "venta_base_diaria", "complemento_id"]
+
+# Límites de la planilla que sube el local (contra archivos gigantes o "bombas zip": un Excel es un zip, y uno
+# pequeño puede descomprimirse en gigas y botar el servidor)
+MAX_ARCHIVO = 6 * 1024 * 1024
+MAX_DESCOMPRIMIDO = 40 * 1024 * 1024
+MAX_PIEZAS_ZIP = 300
+MAX_FILAS = 20_000
+MAX_TEXTO = 120
 
 # Vida útil típica en días (supuesto inicial, ajustable por el local). Se usa solo si el catálogo no la trae.
 VIDA_UTIL_CATEGORIA = {
@@ -102,17 +113,24 @@ def ean_valido(codigo: str) -> bool:
 
 def cargar() -> pd.DataFrame:
     """Catálogo completo (base + importado), con columnas normalizadas y valores por defecto."""
-    partes = [pd.read_csv(ARCHIVO_BASE, dtype={"codigo_barras": str})]
+    from . import riesgo
+    # el catálogo base es el del minimarket de ejemplo: en un local real no se usa
+    partes = [pd.read_csv(ARCHIVO_BASE, dtype={"codigo_barras": str}, nrows=None if riesgo.DEMO else 0)]
     if ARCHIVO_IMPORTADO.exists():
-        partes.append(pd.read_csv(ARCHIVO_IMPORTADO, dtype={"codigo_barras": str}))
-    df = pd.concat(partes, ignore_index=True)
+        imp = archivos.leer_csv(ARCHIVO_IMPORTADO, COLUMNAS, dtype={"codigo_barras": str})
+        imp = imp.dropna(subset=["producto_id", "nombre"])
+        partes.append(imp)
+    df = pd.concat([x for x in partes if len(x)] or partes[:1], ignore_index=True)
+    for c in ("costo", "precio", "vida_util_dias", "venta_base_diaria"):
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce")
     for c in COLUMNAS:
         if c not in df.columns:
             df[c] = None
     df["codigo_barras"] = df["codigo_barras"].map(limpiar_codigo)
     df["categoria"] = [c if isinstance(c, str) and c.strip() else categoria_por_nombre(n)
                        for c, n in zip(df["categoria"], df["nombre"])]
-    df["vida_util_dias"] = [int(v) if pd.notna(v) and v else VIDA_UTIL_CATEGORIA.get(c, 365)
+    df["vida_util_dias"] = [int(min(max(v, 1), 3650)) if pd.notna(v) and v else VIDA_UTIL_CATEGORIA.get(c, 365)
                             for v, c in zip(df["vida_util_dias"], df["categoria"])]
     return df.drop_duplicates("producto_id", keep="last")[COLUMNAS]
 
@@ -148,13 +166,14 @@ def _siguiente_id(df: pd.DataFrame, n: int = 1) -> list[str]:
 def _guardar_importados(nuevos: pd.DataFrame) -> None:
     nuevos = nuevos[COLUMNAS]
     if ARCHIVO_IMPORTADO.exists():
-        nuevos = pd.concat([pd.read_csv(ARCHIVO_IMPORTADO, dtype={"codigo_barras": str}), nuevos], ignore_index=True)
-    nuevos.to_csv(ARCHIVO_IMPORTADO, index=False)
+        previos = archivos.leer_csv(ARCHIVO_IMPORTADO, COLUMNAS, dtype={"codigo_barras": str})[COLUMNAS]
+        nuevos = pd.concat([previos, nuevos], ignore_index=True)
+    archivos.escribir_atomico(ARCHIVO_IMPORTADO, nuevos.to_csv(index=False))
 
 
 def agregar(nombre: str, categoria: str | None = None, codigo_barras: str | None = None,
             vida_util_dias: int | None = None, precio: float | None = None) -> dict:
-    nombre = (nombre or "").strip()
+    nombre = _texto(nombre)
     if len(nombre) < 2:
         raise ValueError("Escribe el nombre del producto.")
     codigo = limpiar_codigo(codigo_barras)
@@ -169,17 +188,46 @@ def agregar(nombre: str, categoria: str | None = None, codigo_barras: str | None
     return obtener(fila["producto_id"])
 
 
+def _revisar_zip(contenido: bytes) -> None:
+    """Un .xlsx/.ods es un zip: se mira cuánto pesaría descomprimido ANTES de abrirlo."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            piezas = z.infolist()
+    except zipfile.BadZipFile:
+        raise ValueError("No se pudo abrir la planilla. Revisa que sea un Excel válido (.xlsx, .xls u .ods) "
+                         "o guárdala como CSV.")
+    if len(piezas) > MAX_PIEZAS_ZIP or sum(i.file_size for i in piezas) > MAX_DESCOMPRIMIDO:
+        raise ValueError("La planilla es demasiado grande. Deja solo la hoja con los productos o guárdala como CSV.")
+
+
 def _leer_planilla(contenido: bytes, nombre_archivo: str) -> pd.DataFrame:
+    if len(contenido) > MAX_ARCHIVO:
+        raise ValueError(f"El archivo pesa más de {MAX_ARCHIVO // (1024 * 1024)} MB.")
     ext = Path(nombre_archivo or "").suffix.lower()
     if ext in (".xlsx", ".xlsm", ".xls", ".ods"):
-        return pd.read_excel(io.BytesIO(contenido), dtype=str, engine="odf" if ext == ".ods" else None)
+        if ext != ".xls":
+            _revisar_zip(contenido)
+        try:
+            return pd.read_excel(io.BytesIO(contenido), dtype=str, nrows=MAX_FILAS + 1,
+                                 engine="odf" if ext == ".ods" else None)
+        except Exception:
+            raise ValueError("No se pudo abrir la planilla. Revisa que sea un Excel válido (.xlsx, .xls u .ods) "
+                             "o guárdala como CSV.")
     for enc in ("utf-8-sig", "latin-1"):           # CSV: se prueban separador y codificación
         try:
             texto = contenido.decode(enc)
-            return pd.read_csv(io.StringIO(texto), sep=None, engine="python", dtype=str)
+            return pd.read_csv(io.StringIO(texto), sep=None, engine="python", dtype=str, nrows=MAX_FILAS + 1)
         except (UnicodeDecodeError, pd.errors.ParserError):
             continue
     raise ValueError("No se pudo leer el archivo. Usa Excel (.xlsx/.xls/.ods) o CSV.")
+
+
+def _texto(x) -> str:
+    """Texto de una celda: sin caracteres de control, sin espacios de sobra y con largo acotado."""
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return ""
+    s = re.sub(r"[\x00-\x1f\x7f]", " ", str(x))
+    return re.sub(r"\s+", " ", s).strip()[:MAX_TEXTO]
 
 
 def _mapear_columnas(cols: list[str]) -> dict[str, str]:
@@ -221,6 +269,9 @@ def importar(contenido: bytes, nombre_archivo: str, confirmar: bool = False) -> 
     """
     df = _leer_planilla(contenido, nombre_archivo)
     df = df.dropna(how="all")
+    if len(df) > MAX_FILAS:
+        raise ValueError(f"La planilla tiene más de {MAX_FILAS:,} filas. Divídela en partes.".replace(",", "."))
+    df.columns = [_texto(c)[:60] or f"columna {i + 1}" for i, c in enumerate(df.columns)]
     mapa = _mapear_columnas(list(df.columns))
     if "nombre" not in mapa:
         raise ValueError(f"No encontré la columna con el nombre del producto. Columnas del archivo: {list(df.columns)}")
@@ -230,7 +281,7 @@ def importar(contenido: bytes, nombre_archivo: str, confirmar: bool = False) -> 
     nombres = {_norm(n) for n in actual["nombre"]}
     filas, repetidos, sin_nombre = [], 0, 0
     for _, r in df.iterrows():
-        nombre = str(r[mapa["nombre"]]).strip() if pd.notna(r[mapa["nombre"]]) else ""
+        nombre = _texto(r[mapa["nombre"]])
         if not nombre:
             sin_nombre += 1
             continue
@@ -238,7 +289,7 @@ def importar(contenido: bytes, nombre_archivo: str, confirmar: bool = False) -> 
         if (codigo and codigo.lstrip("0") in codigos) or _norm(nombre) in nombres:
             repetidos += 1
             continue
-        cat = str(r[mapa["categoria"]]).strip() if "categoria" in mapa and pd.notna(r[mapa["categoria"]]) else None
+        cat = _texto(r[mapa["categoria"]])[:40] if "categoria" in mapa else None
         vida = _numero(r[mapa["vida_util_dias"]]) if "vida_util_dias" in mapa else None
         filas.append({"nombre": nombre, "categoria": cat or categoria_por_nombre(nombre), "codigo_barras": codigo,
                       "precio": _numero(r[mapa["precio"]]) if "precio" in mapa else None,

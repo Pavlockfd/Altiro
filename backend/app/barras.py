@@ -16,6 +16,8 @@ from . import catalogo, llm
 
 BUSCAR_EXTERNO = os.getenv("BUSCAR_CODIGOS_EXTERNOS", "1") == "1"
 _CACHE_EXTERNO: dict[str, dict | None] = {}
+MAX_PIXELES = 50_000_000
+LADO_MAXIMO = 2400
 
 
 def decodificar_local(imagen: bytes) -> list[str]:
@@ -25,10 +27,15 @@ def decodificar_local(imagen: bytes) -> list[str]:
         from PIL import Image, ImageOps
     except ImportError:
         return []
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELES       # una imagen "bomba" se rechaza en vez de llenar la memoria
     try:
-        img = ImageOps.exif_transpose(Image.open(io.BytesIO(imagen))).convert("L")
+        img = Image.open(io.BytesIO(imagen))
+        img.draft("L", (LADO_MAXIMO, LADO_MAXIMO))  # JPEG grande: se decodifica ya reducido (más rápido)
+        img = ImageOps.exif_transpose(img).convert("L")
     except Exception:
         return []
+    if max(img.size) > LADO_MAXIMO:            # fotos enormes: se achican; el código sigue siendo legible
+        img.thumbnail((LADO_MAXIMO, LADO_MAXIMO))
     intentos = [img]
     if max(img.size) < 2000:          # fotos comprimidas (ej. WhatsApp): probar también ampliada
         intentos.append(img.resize((img.width * 2, img.height * 2)))
@@ -44,8 +51,12 @@ def buscar_externo(codigo: str) -> dict | None:
     """Nombre y marca en Open Food Facts (si está). Nunca bloquea: ante cualquier error devuelve None."""
     if not BUSCAR_EXTERNO:
         return None
+    if not codigo.isdigit() or len(codigo) > 14:
+        return None
     if codigo in _CACHE_EXTERNO:
         return _CACHE_EXTERNO[codigo]
+    if len(_CACHE_EXTERNO) > 5000:
+        _CACHE_EXTERNO.clear()
     res = None
     try:
         import httpx

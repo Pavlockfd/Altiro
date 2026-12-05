@@ -2,12 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">  <!-- sin ícono por ahora (lo define diseño); evita un error 404 en la consola -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlTiro · revisión de lecturas</title>
 <link rel="stylesheet" href="/static/comun.css">
-<link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#1f5f8b">
-<link rel="icon" href="/static/icono-192.png">
 <style>
   main { padding-top:16px; }
   .barra { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; display:flex; gap:10px;
@@ -59,11 +57,12 @@
 </main>
 
 <script src="/static/comun.js"></script>
+<script src="/static/vistas.js"></script>
 <script>
 const SESION = "revision-" + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
 const HOY = diaPrueba();
 franjaPrueba();
-const SIMULTANEAS = 3;   // fotos leídas a la vez: más rápido sin saturar la cuota por minuto
+const SIMULTANEAS = 1;   // de a una: el plan gratis limita las lecturas por minuto (con 3 a la vez fallaba el 429)
 let ITEMS = [];
 
 // Altera una fecha de forma creíble: invierte día y mes si se puede; si no, suma un año.

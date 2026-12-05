@@ -21,6 +21,7 @@ def cliente(monkeypatch, tmp_path):
     monkeypatch.setattr(llm, "ESPERAS_REINTENTO", (0, 0))
     monkeypatch.setattr(lecturas, "ARCHIVO_LECTURAS", tmp_path / "lecturas.jsonl")
     monkeypatch.setattr(lecturas, "ARCHIVO_LOTES", tmp_path / "lotes_cargados.csv")
+    monkeypatch.setattr(lecturas, "ARCHIVO_PENDIENTES", tmp_path / "pendientes.jsonl")
     monkeypatch.setattr(catalogo, "ARCHIVO_IMPORTADO", tmp_path / "catalogo_importado.csv")
     monkeypatch.setattr(barras, "BUSCAR_EXTERNO", False)          # sin internet en las pruebas
     llm._CACHE.clear()
@@ -69,7 +70,7 @@ def test_detalle_muestra_descuento_real():
         for a in l["acciones"]:
             if a["tipo"] == "descuento":
                 real = round(100 * (1 - a["precio_sugerido"] / prod.loc[l["producto_id"], "precio"]))
-                assert f"({real}% dcto.)" in a["detalle"]
+                assert f"({real}% menos)" in a["detalle"]
 
 
 # ---------------------------------------------------------------- validación de archivos
@@ -221,7 +222,7 @@ def test_producto_importado_sin_ventas_se_avisa_por_fecha(cliente, monkeypatch, 
     try:
         monkeypatch.setattr(riesgo, "cargar", _cargar_con_lote(p["producto_id"]))
         lote = next(l for l in riesgo.analizar(date.fromisoformat(HOY))["lotes"] if l["lote_id"] == "X1")
-        assert lote["nivel"] == "rojo" and "solo por fecha" in lote["explicacion"]
+        assert lote["nivel"] == "rojo" and "se avisa por fecha" in lote["explicacion"]
         assert all(a["tipo"] != "descuento" for a in lote["acciones"])     # sin costo no se inventan descuentos
     finally:
         (riesgo.DATA / "lotes_cargados_prueba.csv").unlink(missing_ok=True)

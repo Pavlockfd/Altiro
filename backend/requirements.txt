@@ -1,19 +1,20 @@
-fastapi>=0.115
-uvicorn>=0.30
-python-multipart>=0.0.9
-pandas>=2.2
-numpy>=1.26
-pytest>=8
+# Rangos acotados: se aceptan correcciones, pero no versiones mayores nuevas que puedan romper algo.
+# Probado con Python 3.10 y: fastapi 0.162, uvicorn 0.54, pandas 2.3.3, numpy 2.2.6, google-genai 2.33,
+# zxing-cpp 3.2.1, pillow 12.3, openpyxl 3.1.5, pytest 9.2.
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+python-multipart>=0.0.9,<1
+pandas>=2.2,<3              # con pandas 3 falla la importación de catálogos desde Excel
+numpy>=1.26,<3
+python-dotenv>=1.0,<2
+httpx>=0.27,<1
+pytest>=8,<10
 # Código de barras (lector local, sin IA) y lectura de imágenes
-zxing-cpp>=2.2
-pillow>=10
+zxing-cpp>=2.2,<4
+pillow>=10,<13
 # Importar catálogos desde Excel (.xlsx, .xls, .ods)
-openpyxl>=3.1
-xlrd>=2.0
-odfpy>=1.4
-# Opcionales según LLM_PROVIDER
-anthropic>=0.40
-boto3>=1.35
-google-genai>=1.0
-httpx>=0.27
-python-dotenv>=1.0
+openpyxl>=3.1,<4
+xlrd>=2.0,<3
+odfpy>=1.4,<2
+# IA de visión: Gemini
+google-genai>=1.0,<3

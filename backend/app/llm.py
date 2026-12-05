@@ -1,27 +1,21 @@
 """
-Capa de IA generativa y de visión de AlTiro.
+IA de visión de AlTiro: lee la fecha de vencimiento (y, de respaldo, los dígitos del código de barras) en una foto.
 
-Proveedores (variable de entorno LLM_PROVIDER):
-  - "mock"      (por defecto) respuestas de plantilla, sin red. Sirve para desarrollar y como respaldo en la demo.
-  - "anthropic" API de Anthropic (ANTHROPIC_API_KEY, LLM_MODEL).
-  - "bedrock"   Amazon Bedrock vía boto3 Converse (credenciales AWS, AWS_REGION, LLM_MODEL = model id de Bedrock).
-  - "gemini"    Google AI Studio, plan gratuito (GEMINI_API_KEY, LLM_MODEL = id de un modelo Flash visto en AI Studio).
-  - "groq"      GroqCloud, plan gratuito sin tarjeta (GROQ_API_KEY, LLM_MODEL por defecto qwen/qwen3.6-27b, con visión).
+Proveedor (variable de entorno LLM_PROVIDER):
+  - "gemini"  Google AI Studio (GEMINI_API_KEY, LLM_MODEL; por defecto gemini-3.5-flash-lite).
+  - "mock"    sin clave: respuesta de ejemplo, sin red. Sirve para desarrollar y como respaldo en la demo.
 
-Regla de diseño: la IA REDACTA y LEE; los precios los calcula el motor (riesgo.py) y los aprueba una persona.
-La IA nunca inventa un precio: solo puede usar el que recibe.
+Regla de diseño: la IA solo LEE. Los precios los calcula el motor (riesgo.py) y los aprueba una persona; los
+mensajes y carteles salen de plantillas con el precio aprobado, así que la IA no puede cambiar un precio.
 """
 from __future__ import annotations
 
-import base64
 import json
 import os
 import re
 
 PROVIDER = os.getenv("LLM_PROVIDER", "mock").lower()   # el equipo usa "gemini" (Flash-Lite)
 MODEL = os.getenv("LLM_MODEL", "")
-# Cuidar la cuota gratuita: por defecto la IA solo se usa para LEER FOTOS; los mensajes salen de plantilla.
-REDACCION_CON_IA = os.getenv("LLM_REDACCION", "plantilla") == "ia"
 # Tope diario propio, por debajo de la cuota del proveedor (Flash-Lite gratis: ~500/día por proyecto)
 MAX_DIARIO = int(os.getenv("LLM_MAX_DIARIO", "400"))
 
@@ -36,6 +30,7 @@ import hashlib
 import time
 from datetime import date as _date
 _CACHE: dict[str, dict] = {}          # misma foto => misma respuesta, sin gastar cuota
+MAX_CACHE = 2000
 _USO = {"dia": _date.today(), "n": 0}
 
 
@@ -158,52 +153,12 @@ def prompt_etiqueta() -> str:
 PROMPT_CODIGO = """En la foto hay un código de barras de un producto. Lee los dígitos impresos bajo las barras.
 Responde únicamente con JSON: {"codigo": "solo dígitos"|null}. Si no se leen todos con claridad, null."""
 
-PROMPT_MENSAJES = """Eres el redactor de un minimarket de barrio en Chile. Tono cercano y honesto, sin exagerar.
-Con estos datos ya aprobados por el encargado, escribe:
-1) "whatsapp": mensaje para clientes que ACEPTARON recibir avisos. Máximo 300 caracteres, 1 emoji como máximo.
-   Debe decir el precio exacto, que es por tiempo limitado/hasta agotar stock y terminar con
-   "Responde BAJA para no recibir más avisos."
-2) "cartel": texto para cartel impreso en góndola. Máximo 3 líneas cortas. Incluye precio antes y ahora.
-3) "nombre_pack": solo si la acción es un pack, un nombre atractivo de máximo 4 palabras; si no, null.
-
-Reglas estrictas: usa EXACTAMENTE los precios entregados, no inventes otros ni descuentos adicionales.
-No digas que el producto está "por vencer" de forma alarmista; puedes decir "consumo preferente pronto" o
-"ideal para hoy". Responde solo con JSON: {"whatsapp": str, "cartel": str, "nombre_pack": str|null}
-
-Datos:
-"""
-
 # ---------------------------------------------------------------- llamada al modelo
 
 
 def _llamar(prompt: str, imagen: bytes | None = None, media_type: str = "image/jpeg") -> str:
     if PROVIDER != "mock":
         _gastar_cuota()
-    if PROVIDER == "anthropic":
-        import anthropic
-        cliente = anthropic.Anthropic()
-        contenido: list[dict] = []
-        if imagen:
-            contenido.append({"type": "image", "source": {
-                "type": "base64", "media_type": media_type,
-                "data": base64.b64encode(imagen).decode()}})
-        contenido.append({"type": "text", "text": prompt})
-        r = cliente.messages.create(model=MODEL or "claude-sonnet-5-5", max_tokens=1024,
-                                    messages=[{"role": "user", "content": contenido}])
-        return r.content[0].text
-
-    if PROVIDER == "bedrock":
-        import boto3
-        brt = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "us-east-1"))
-        contenido = []
-        if imagen:
-            contenido.append({"image": {"format": media_type.split("/")[-1].replace("jpg", "jpeg"),
-                                        "source": {"bytes": imagen}}})
-        contenido.append({"text": prompt})
-        r = brt.converse(modelId=MODEL, messages=[{"role": "user", "content": contenido}],
-                         inferenceConfig={"maxTokens": 1024, "temperature": 0.3})
-        return r["output"]["message"]["content"][0]["text"]
-
     if PROVIDER == "gemini":
         from google import genai
         from google.genai import types
@@ -217,19 +172,6 @@ def _llamar(prompt: str, imagen: bytes | None = None, media_type: str = "image/j
         return cliente.models.generate_content(model=MODEL or "gemini-3.5-flash-lite", contents=partes,
                                                config=types.GenerateContentConfig(**config) if config else None).text
 
-    if PROVIDER == "groq":   # API compatible con OpenAI
-        import httpx
-        contenido: list[dict] = [{"type": "text", "text": prompt}]
-        if imagen:
-            contenido.append({"type": "image_url", "image_url": {
-                "url": f"data:{media_type};base64,{base64.b64encode(imagen).decode()}"}})
-        r = httpx.post("https://api.groq.com/openai/v1/chat/completions", timeout=60,
-                       headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
-                       json={"model": MODEL or "qwen/qwen3.6-27b", "temperature": 0.3,
-                             "messages": [{"role": "user", "content": contenido}]})
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
-
     raise RuntimeError("mock")
 
 
@@ -242,6 +184,30 @@ def _json(texto: str) -> dict:
 
 
 ESPERAS_REINTENTO = (1.0, 3.0)   # segundos entre intentos ante fallas pasajeras (2 reintentos)
+# Error 429 por límite POR MINUTO del plan gratis: se espera lo que Gemini sugiera (o esto), con un tope
+ESPERAS_LIMITE_MINUTO = (10.0, 25.0)
+TOPE_ESPERA_LIMITE = 40.0
+
+
+def _codigo(e: Exception):
+    return getattr(e, "code", None) or getattr(e, "status_code", None)
+
+
+def _es_limite_diario(e: Exception) -> bool:
+    """429 por cuota DIARIA agotada: reintentar no sirve hasta mañana."""
+    texto = str(e).lower()
+    return _codigo(e) == 429 and ("perday" in texto or "per day" in texto or "per_day" in texto)
+
+
+def _es_limite_minuto(e: Exception) -> bool:
+    """429 por demasiadas solicitudes por minuto: se resuelve esperando unos segundos."""
+    return _codigo(e) == 429 and not _es_limite_diario(e)
+
+
+def _espera_sugerida(e: Exception) -> float | None:
+    """Gemini suele decir cuánto esperar: 'Please retry in 17.3s' o retryDelay '17s'."""
+    m = re.search(r"retry(?:delay)?\W+(?:in\s+)?(\d+(?:\.\d+)?)s", str(e), re.I)
+    return float(m.group(1)) if m else None
 
 
 def _es_pasajero(e: Exception) -> bool:
@@ -260,8 +226,11 @@ def _mensaje_error(e: Exception) -> str:
     codigo = getattr(e, "code", None) or getattr(e, "status_code", None)
     if str(e) == "tope diario":
         return "Se alcanzó el límite diario de lecturas con IA. Ingresa la fecha de vencimiento a mano."
+    if _es_limite_diario(e):
+        return "Se acabó la cuota diaria de lecturas con IA. Ingresa la fecha a mano; mañana vuelve a funcionar."
     if codigo == 429:
-        return "El servicio de lectura está saturado o sin cuota por ahora. Espera un minuto o ingresa la fecha a mano."
+        return ("Llegaron muchas fotos seguidas y la IA pidió esperar. Ya se reintentó sin éxito: "
+                "espera un minuto o ingresa la fecha a mano.")
     if codigo in (400, 401, 403, 404):
         return "El servicio de lectura no está bien configurado (clave o modelo). Ingresa la fecha a mano y avisa al equipo."
     if isinstance(e, json.JSONDecodeError):
@@ -270,14 +239,22 @@ def _mensaje_error(e: Exception) -> str:
 
 
 def _llamar_con_reintentos(prompt: str, imagen: bytes | None, media_type: str) -> dict:
-    for i in range(len(ESPERAS_REINTENTO) + 1):
+    """Reintenta las fallas que se resuelven solas: caídas del proveedor (esperas cortas) y el límite por minuto
+    del plan gratis (espera lo que pida Gemini, con tope). La cuota diaria agotada no se reintenta."""
+    caidas = limites = 0
+    while True:
         try:
             return _json(_llamar(prompt, imagen, media_type))
         except Exception as e:
-            if i == len(ESPERAS_REINTENTO) or not _es_pasajero(e):
+            if _es_limite_minuto(e) and limites < len(ESPERAS_LIMITE_MINUTO):
+                espera = _espera_sugerida(e) or ESPERAS_LIMITE_MINUTO[limites]
+                time.sleep(min(espera + 1, TOPE_ESPERA_LIMITE) if ESPERAS_LIMITE_MINUTO[limites] else 0)
+                limites += 1
+            elif _es_pasajero(e) and caidas < len(ESPERAS_REINTENTO):
+                time.sleep(ESPERAS_REINTENTO[caidas])
+                caidas += 1
+            else:
                 raise
-            time.sleep(ESPERAS_REINTENTO[i])
-    raise AssertionError("inalcanzable")
 
 
 def _fecha_valida(f) -> str | None:
@@ -434,6 +411,8 @@ def leer_etiqueta(imagen: bytes, media_type: str = "image/jpeg", hoy: _date | No
         return {**_CACHE[clave], "desde_cache": True}
     try:
         datos = _normalizar(_llamar_con_reintentos(prompt, imagen, media_type))
+        while len(_CACHE) >= MAX_CACHE:   # memoria acotada: se olvida la foto más antigua
+            _CACHE.pop(next(iter(_CACHE)))
         _CACHE[clave] = datos
     except Exception as e:
         if str(e) == "mock":   # modo desarrollo sin clave: ejemplo fijo, marcado como tal
@@ -461,45 +440,64 @@ def leer_codigo(imagen: bytes, media_type: str = "image/jpeg") -> str | None:
     except Exception:
         return None
     codigo = codigo if ean_valido(codigo) else None
+    while len(_CACHE) >= MAX_CACHE:   # memoria acotada: se olvida la foto más antigua
+        _CACHE.pop(next(iter(_CACHE)))
     _CACHE[clave] = codigo
     return codigo
 
 
-def redactar_mensajes(lote: dict, accion: dict, precio_normal: int) -> dict:
-    datos = {"producto": lote["nombre"], "precio_normal": precio_normal,
-             "precio_oferta": accion.get("precio_sugerido"), "tipo_accion": accion["tipo"],
-             "detalle": accion["detalle"], "vence": lote["fecha_vencimiento"]}
-    try:
-        if not REDACCION_CON_IA:
-            raise RuntimeError("mock")
-        out = _json(_llamar(PROMPT_MENSAJES + json.dumps(datos, ensure_ascii=False)))
-    except Exception as e:
-        out = _plantilla(datos)
-        out["modo"] = "plantilla" if str(e) == "mock" else f"respaldo ({e.__class__.__name__})"
-    return _verificar_precios(out, datos)
+def redactar_mensajes(lote: dict, accion: dict, precio_normal: int | None, local: dict | None = None,
+                      precio_oferta: int | None = None) -> dict:
+    """Textos listos para usar al aprobar una acción. La persona los envía o imprime; AlTiro no envía nada solo.
+
+    descuento / pack: cartel + WhatsApp a suscritos con el precio aprobado.
+    aviso: WhatsApp a suscritos (con el precio si hoy hay un descuento aprobado para ese lote, `precio_oferta`).
+    """
+    local = local or {}
+    datos = {"producto": accion.get("producto_oferta") or lote["nombre"], "precio_normal": precio_normal,
+             "precio_oferta": accion.get("precio_sugerido") or precio_oferta, "tipo_accion": accion["tipo"],
+             "detalle": accion["detalle"], "vence": lote["fecha_vencimiento"],
+             "local": local.get("nombre") or ""}
+    out = _plantilla(datos)
+    # Datos sueltos para que la pantalla arme el cartel imprimible sin interpretar el texto
+    out["datos"] = {k: datos[k] for k in ("producto", "precio_normal", "precio_oferta", "tipo_accion", "vence",
+                                          "local")}
+    if datos["precio_normal"] and datos["precio_oferta"]:
+        out["datos"]["descuento"] = round(1 - datos["precio_oferta"] / datos["precio_normal"], 3)
+    return out
 
 
 def _fmt(n) -> str:
     return f"${n:,.0f}".replace(",", ".")
 
 
+_NOMBRES_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre"]
+
+
+def _fecha_larga(iso: str) -> str:
+    try:
+        f = _date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return str(iso or "")
+    return f"{f.day} de {_NOMBRES_MES[f.month - 1]}"
+
+
 def _plantilla(d: dict) -> dict:
-    p = d["precio_oferta"]
+    p, tipo = d["precio_oferta"], d["tipo_accion"]
+    donde = f"en {d['local']}" if d.get("local") else "en el almacén"
+    baja = "Responde BAJA para no recibir más avisos."
+    if tipo == "aviso":
+        if p and d.get("precio_normal"):
+            texto = (f"¡Hola! Hoy {donde}: {d['producto']} a {_fmt(p)} (antes {_fmt(d['precio_normal'])}), "
+                     f"hasta agotar stock 🛒 {baja}")
+        else:
+            texto = (f"¡Hola! Hoy {donde} tenemos {d['producto']} para consumir pronto "
+                     f"(vence el {_fecha_larga(d['vence'])}). {baja}")
+        return {"whatsapp": texto}
     return {
-        "whatsapp": f"¡Hola! Hoy en el minimarket: {d['producto']} a {_fmt(p)} (antes {_fmt(d['precio_normal'])}), "
-                    f"hasta agotar stock 🛒 Responde BAJA para no recibir más avisos.",
+        "whatsapp": f"¡Hola! Hoy {donde}: {d['producto']} a {_fmt(p)} (antes {_fmt(d['precio_normal'])}), "
+                    f"hasta agotar stock 🛒 {baja}",
         "cartel": f"{d['producto']}\nAntes {_fmt(d['precio_normal'])} · HOY {_fmt(p)}\nIdeal para consumir pronto",
         "nombre_pack": "Pack del día" if d["tipo_accion"] == "pack" else None,
     }
-
-
-def _verificar_precios(out: dict, d: dict) -> dict:
-    """Control: si el texto generado menciona un precio distinto a los aprobados, se descarta y se usa plantilla."""
-    permitidos = {d["precio_normal"], d["precio_oferta"]}
-    for campo in ("whatsapp", "cartel"):
-        montos = {int(m.replace(".", "")) for m in re.findall(r"\$\s?([\d.]+)", out.get(campo) or "")}
-        if montos - permitidos:
-            seguro = _plantilla(d)
-            out[campo] = seguro[campo]
-            out.setdefault("alertas", []).append(f"{campo}: precio no aprobado detectado, se usó plantilla")
-    return out

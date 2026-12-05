@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 __pycache__/
 .pytest_cache/
 .env
@@ -7,8 +7,15 @@ __pycache__/
 backend/data/lecturas.jsonl
 backend/data/lotes_cargados.csv
 backend/data/catalogo_importado.csv
+backend/data/conteos.csv
+backend/data/cierres.csv
+backend/data/decisiones.jsonl
+backend/data/lecturas_pendientes.jsonl
 # Evaluación con fotos reales: no se suben (solo productos, pero quedan locales)
 backend/eval/fotos/
 backend/eval/resultados/
 backend/eval/recorte_*.png
 informes/
+backend/data/cargas.csv
+backend/data/local.json
+backend/data/ventas_cargadas.csv

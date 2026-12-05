@@ -1,4 +1,6 @@
-// Utilidades compartidas por las pantallas de AlTiro (tablero y revisión).
+// LÓGICA compartida por las pantallas de AlTiro (tablero, revisión y modo demo):
+// llamadas a la API, catálogo, fecha de prueba y el comportamiento del selector de producto.
+// Requiere vistas.js cargado antes (la apariencia vive allí). Ver CONTRATO.md.
 
 const $ = (selector, raiz = document) => raiz.querySelector(selector);
 
@@ -9,12 +11,37 @@ const fechaLocal = () => new Date().toLocaleDateString("sv-SE");          // AAA
 const fechaLarga = iso => iso ? new Date(iso + "T12:00").toLocaleDateString("es-CL",
   { day:"numeric", month:"long", year:"numeric" }) : "";
 
+// Abre WhatsApp con el texto listo. Sin número, la persona elige el chat o su lista de difusión.
+const enlaceWhatsApp = (texto, numero = "") => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+
 async function api(url, opciones) {
   const resp = await fetch(url, opciones);
   const datos = await resp.json().catch(() => ({}));
+  if (resp.status === 401 && !url.startsWith("/api/sesion")) {   // la sesión venció: a la pantalla de entrada
+    location.href = "/entrar?volver=" + encodeURIComponent(location.pathname + location.search);
+  }
   if (!resp.ok) throw new Error(datos.detail || "Error del servidor. Intenta de nuevo.");
   return datos;
 }
+// Globo de ayuda de los gráficos: todo elemento con data-tip muestra ese texto al pasar el mouse, al tocarlo o
+// al llegar con el teclado. El texto se pone con textContent (nunca como HTML).
+(() => {
+  const globo = document.createElement("div");
+  globo.className = "globo"; globo.hidden = true; globo.setAttribute("role", "tooltip");
+  document.body.appendChild(globo);
+  const mostrar = el => {
+    globo.textContent = el.dataset.tip; globo.hidden = false;
+    const r = el.getBoundingClientRect(), ancho = globo.offsetWidth;
+    const x = Math.max(6, Math.min(r.left + r.width / 2 - ancho / 2, innerWidth - ancho - 6));
+    globo.style.left = x + scrollX + "px";
+    globo.style.top = Math.max(scrollY + 4, r.top + scrollY - globo.offsetHeight - 8) + "px";
+  };
+  const revisar = e => { const el = e.target.closest?.("[data-tip]"); el ? mostrar(el) : (globo.hidden = true); };
+  document.addEventListener("pointerover", revisar);
+  document.addEventListener("focusin", revisar);
+  addEventListener("scroll", () => (globo.hidden = true), { passive:true });
+})();
+
 const postJSON = (url, datos) => api(url, { method:"POST", headers:{"Content-Type":"application/json"},
                                             body:JSON.stringify(datos) });
 function enviarFoto(url, archivo) {
@@ -24,7 +51,7 @@ function enviarFoto(url, archivo) {
 }
 
 // ------------------------------------------------ modo prueba (fecha simulada e IA simulada)
-// Los datos de demostración están armados para el 4 de diciembre de 2026. La fecha de prueba se cambia en /pruebas.
+// Los datos de demostración están armados para el 4 de diciembre de 2026. La fecha de prueba se cambia en /demo.
 const DIA_DEMO = "2026-12-04";
 const diaPrueba = () => localStorage.getItem("altiro_dia") || DIA_DEMO;
 
@@ -40,7 +67,7 @@ async function franjaPrueba() {
   if (ia.modo === "real") partes.push(`IA real · ${ia.llamadas_hoy}/${ia.tope_diario} lecturas hoy`);
   const div = document.createElement("div");
   div.className = "franja-prueba";
-  div.innerHTML = `🧪 ${partes.join(" · ")} · <a href="/pruebas">Panel de pruebas</a>`;
+  div.innerHTML = Vistas.franjaPrueba(partes);
   document.body.prepend(div);
 }
 
@@ -82,74 +109,46 @@ const VIA_TEXTO = { codigo:"por código de barras", lista:"elegido de la lista",
 //   1. escanear el código de barras (lector local; si falla, la IA lee los dígitos)
 //   2. buscar por nombre (los usados recientemente aparecen primero)
 //   3. agregarlo si no está en la lista
+// La apariencia está en Vistas.selector / opcionesProducto / productoElegido; aquí solo el comportamiento.
 // opciones.alCambiar(producto|null, via) se llama cada vez que cambia la elección.
 function selectorProducto(contenedor, opciones = {}) {
-  const id = "sel" + Math.random().toString(36).slice(2, 8);
-  contenedor.innerHTML = `
-    <div class="selector">
-      <div class="sel-elegido" hidden></div>
-      <div class="sel-buscar selector">
-        <label class="btn btn-sec btn-ancho">▥ Escanear código de barras
-          <input type="file" accept="image/*" capture="environment" class="sel-foto" hidden></label>
-        <div class="sel-estado leido" aria-live="polite"></div>
-        <div class="separador">o</div>
-        <input type="search" class="sel-q" placeholder="Buscar por nombre o código" autocomplete="off"
-               aria-label="Buscar producto">
-        <div class="sel-opciones"></div>
-        <details class="sel-nuevo">
-          <summary>+ No está en la lista: agregarlo</summary>
-          <div>
-            <input type="text" class="sel-n-nombre" placeholder="Nombre (ej. Jurel San José 425 g)" aria-label="Nombre">
-            <select class="sel-n-cat" aria-label="Categoría"><option value="">Categoría: se deduce del nombre</option></select>
-            <input type="text" class="sel-n-cod" placeholder="Código de barras (opcional)" inputmode="numeric" aria-label="Código de barras">
-            <button type="button" class="btn btn-sec sel-n-ok">Agregar y elegir</button>
-          </div>
-        </details>
-      </div>
-    </div>`;
+  contenedor.innerHTML = Vistas.selector();
   const el = s => $(s, contenedor);
   let producto = null, via = null;
 
-  categorias().then(c => {
-    el(".sel-n-cat").innerHTML += Object.keys(c).map(k => `<option>${esc(k)}</option>`).join("");
-  });
+  categorias().then(c => { el(".js-n-cat").innerHTML += Object.keys(c).map(Vistas.opcionCategoria).join(""); });
 
   function pintarOpciones() {
-    const q = el(".sel-q").value;
-    const lista = q.trim() ? Catalogo.buscar(q) : Catalogo.recientes();
-    el(".sel-opciones").innerHTML =
-      (!q.trim() && lista.length ? `<small>Usados recientemente</small>` : "") +
-      lista.map(p => `<button type="button" class="sel-opcion" data-id="${esc(p.producto_id)}">
-          ${esc(p.nombre)} <small>· ${esc(p.categoria)}</small></button>`).join("") +
-      (q.trim() && !lista.length ? `<small>Sin coincidencias. Puedes agregarlo abajo.</small>` : "");
+    const q = el(".js-q").value;
+    el(".js-opciones").innerHTML = Vistas.opcionesProducto(q.trim() ? Catalogo.buscar(q) : Catalogo.recientes(), !!q.trim());
   }
 
   function elegir(p, nuevaVia) {
     producto = p; via = nuevaVia;
     if (p) {
       Catalogo.marcarReciente(p.producto_id);
-      el(".sel-elegido").innerHTML = `<span>✔ <b>${esc(p.nombre)}</b><br>
-        <small>${esc(p.categoria)} · ${VIA_TEXTO[via] || ""}</small></span>
-        <button type="button" class="btn-link sel-cambiar">Cambiar</button>`;
-      el(".sel-cambiar").onclick = () => elegir(null, null);
+      el(".js-elegido").innerHTML = Vistas.productoElegido(p, VIA_TEXTO[via] || "");
     }
-    el(".sel-elegido").hidden = !p;
-    el(".sel-buscar").hidden = !!p;
-    if (!p) { el(".sel-q").value = ""; el(".sel-estado").textContent = ""; pintarOpciones(); }
+    el(".js-elegido").hidden = !p;
+    el(".js-buscar").hidden = !!p;
+    if (!p) { el(".js-q").value = ""; el(".js-estado").textContent = ""; pintarOpciones(); }
     opciones.alCambiar?.(producto, via);
   }
 
-  el(".sel-q").addEventListener("input", pintarOpciones);
-  el(".sel-opciones").addEventListener("click", e => {
-    const b = e.target.closest(".sel-opcion");
-    if (b) elegir(Catalogo.porId(b.dataset.id), "lista");
+  el(".js-q").addEventListener("input", pintarOpciones);
+  contenedor.addEventListener("click", e => {
+    const b = e.target.closest("[data-accion]");
+    if (!b || !contenedor.contains(b)) return;
+    if (b.dataset.accion === "elegir-producto") elegir(Catalogo.porId(b.dataset.id), "lista");
+    if (b.dataset.accion === "cambiar-producto") elegir(null, null);
+    if (b.dataset.accion === "agregar-producto") agregar();
   });
 
-  el(".sel-foto").addEventListener("change", async e => {
+  el(".js-foto-codigo").addEventListener("change", async e => {
     const archivo = e.target.files[0];
     e.target.value = "";
     if (!archivo) return;
-    const estado = el(".sel-estado");
+    const estado = el(".js-estado");
     estado.textContent = "Leyendo el código…";
     try {
       const r = await enviarFoto("/api/codigo-barras", archivo);
@@ -157,32 +156,30 @@ function selectorProducto(contenedor, opciones = {}) {
         await Catalogo.cargar(true);
         elegir(Catalogo.porId(r.producto.producto_id) || r.producto, "codigo");
       } else if (r.codigo) {
-        estado.innerHTML = `El código <b>${esc(r.codigo)}</b> no está en tu lista.` +
-          (r.sugerencia_externa ? ` Según ${esc(r.sugerencia_externa.fuente)} es «${esc(r.sugerencia_externa.nombre)}».` : "") +
-          " Revisa el nombre y agrégalo:";
-        el(".sel-nuevo").open = true;
-        el(".sel-n-cod").value = r.codigo;
-        el(".sel-n-nombre").value = r.sugerencia_externa?.nombre || "";
-        if (r.sugerencia_externa) el(".sel-n-cat").value = r.sugerencia_externa.categoria_sugerida;
-        el(".sel-n-nombre").focus();
+        estado.innerHTML = Vistas.codigoDesconocido(r.codigo, r.sugerencia_externa);
+        el(".js-nuevo").open = true;
+        el(".js-n-cod").value = r.codigo;
+        el(".js-n-nombre").value = r.sugerencia_externa?.nombre || "";
+        if (r.sugerencia_externa) el(".js-n-cat").value = r.sugerencia_externa.categoria_sugerida;
+        el(".js-n-nombre").focus();
       } else {
         estado.textContent = "No se pudo leer el código. Acércate, evita reflejos y vuelve a intentar, o búscalo por nombre.";
       }
     } catch (err) { estado.textContent = err.message; }
   });
 
-  el(".sel-n-ok").addEventListener("click", async () => {
-    const estado = el(".sel-estado");
+  async function agregar() {
+    const estado = el(".js-estado");
     try {
-      const p = await postJSON("/api/productos", { nombre:el(".sel-n-nombre").value,
-        categoria:el(".sel-n-cat").value || null, codigo_barras:el(".sel-n-cod").value || null });
+      const p = await postJSON("/api/productos", { nombre:el(".js-n-nombre").value,
+        categoria:el(".js-n-cat").value || null, codigo_barras:el(".js-n-cod").value || null });
       await Catalogo.cargar(true);
-      el(".sel-nuevo").open = false;
-      ["sel-n-nombre", "sel-n-cod"].forEach(c => (el("." + c).value = ""));
+      el(".js-nuevo").open = false;
+      [".js-n-nombre", ".js-n-cod"].forEach(c => (el(c).value = ""));
       estado.textContent = "";
       elegir(Catalogo.porId(p.producto_id) || p, "nuevo");
     } catch (err) { estado.textContent = err.message; }
-  });
+  }
 
   Catalogo.cargar().then(pintarOpciones);
   return {
@@ -190,6 +187,6 @@ function selectorProducto(contenedor, opciones = {}) {
     producto: () => producto,
     via: () => via,
     limpiar: () => elegir(null, null),
-    enfocar: () => el(".sel-q").focus(),
+    enfocar: () => el(".js-q").focus(),
   };
 }

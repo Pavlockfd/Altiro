@@ -15,19 +15,26 @@ from __future__ import annotations
 
 import csv
 import io
-import json
+import re
 import threading
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from . import catalogo, riesgo
+import pandas as pd
+
+from . import archivos, catalogo, riesgo
 
 ARCHIVO_LECTURAS = riesgo.DATA / "lecturas.jsonl"        # una línea JSON por confirmación
 ARCHIVO_LOTES = riesgo.DATA / "lotes_cargados.csv"        # lotes creados desde fotos
+ARCHIVO_PENDIENTES = riesgo.DATA / "lecturas_pendientes.jsonl"   # lecturas de la IA aún sin confirmar
 MAX_DIAS_SIN_PRODUCTO = 5 * 365   # sin producto conocido, una fecha a más de 5 años es sospechosa
 
-_LOCK = threading.Lock()
-_PENDIENTES: dict[str, dict] = {}   # lecturas de la IA esperando confirmación
+# Reentrante: confirmar() lo toma entero (revisar que no esté confirmada + crear el lote + guardar), así dos
+# confirmaciones simultáneas de la misma foto no crean dos lotes.
+_LOCK = threading.RLock()
+_PENDIENTES: dict[str, dict] = {}   # copia en memoria de ARCHIVO_PENDIENTES (sobrevive a reinicios)
+MAX_PENDIENTES = 2000              # lecturas sin confirmar que se recuerdan (las más antiguas se olvidan)
+COLS_LOTES = ["lote_id", "producto_id", "cantidad", "fecha_vencimiento", "origen_carga", "fecha_stock"]
 
 
 class ErrorConfirmacion(ValueError):
@@ -82,16 +89,46 @@ def registrar(lectura: dict, foto_sha: str, codigo: dict | None, hoy: date) -> d
     out["codigo_barras"] = codigo
     out.update(evaluar(lectura, producto, hoy))
     out["lectura_id"] = lectura_id = uuid.uuid4().hex[:12]
-    _PENDIENTES[lectura_id] = {"ts": datetime.now().isoformat(timespec="seconds"), "foto_sha": foto_sha,
-                               "modo": lectura.get("modo", "ia"), "lectura": dict(lectura),
-                               "producto_por_codigo": producto["producto_id"] if producto else None}
+    pend = {"ts": datetime.now().isoformat(timespec="seconds"), "foto_sha": foto_sha,
+            "modo": lectura.get("modo", "ia"), "lectura": dict(lectura),
+            "producto_por_codigo": producto["producto_id"] if producto else None}
+    with _LOCK:   # también a disco: si el servidor se reinicia a mitad de una carga, la confirmación igual funciona
+        _PENDIENTES[lectura_id] = pend
+        while len(_PENDIENTES) > MAX_PENDIENTES:
+            _PENDIENTES.pop(next(iter(_PENDIENTES)))
+        archivos.anexar_json(ARCHIVO_PENDIENTES, {"lectura_id": lectura_id, **pend})
+        _podar_pendientes()
     return out
 
 
+def _podar_pendientes() -> None:
+    """El archivo de pendientes no crece sin fin: pasado el doble del máximo, se dejan las más recientes."""
+    if ARCHIVO_PENDIENTES.exists() and ARCHIVO_PENDIENTES.stat().st_size > MAX_PENDIENTES * 2 * 1500:
+        regs = archivos.leer_json(ARCHIVO_PENDIENTES)[-MAX_PENDIENTES:]
+        archivos.escribir_atomico(ARCHIVO_PENDIENTES,
+                                  "".join(archivos.json_linea(r) for r in regs))
+
+
+def _pendiente_valida(reg: dict) -> bool:
+    return (isinstance(reg.get("lectura"), dict) and isinstance(reg.get("ts"), str)
+            and isinstance(reg.get("modo"), str))
+
+
+def _pendiente(lectura_id: str) -> dict:
+    """Busca la lectura en memoria y, si el servidor se reinició, en el archivo."""
+    if not re.fullmatch(r"[0-9a-f]{12}", lectura_id or ""):
+        raise ErrorConfirmacion("Lectura no encontrada. Vuelve a sacar la foto.")
+    if lectura_id not in _PENDIENTES:
+        for reg in archivos.leer_json(ARCHIVO_PENDIENTES):
+            if reg.get("lectura_id") == lectura_id and _pendiente_valida(reg):
+                _PENDIENTES[lectura_id] = {k: v for k, v in reg.items() if k != "lectura_id"}
+    if lectura_id not in _PENDIENTES:
+        raise ErrorConfirmacion("Lectura no encontrada. Vuelve a sacar la foto.")
+    return _PENDIENTES[lectura_id]
+
+
 def evaluar_pendiente(lectura_id: str, producto_id: str | None, hoy: date) -> dict:
-    pend = _PENDIENTES.get(lectura_id)
-    if not pend:
-        raise ErrorConfirmacion("Lectura no encontrada (¿se reinició el servidor?). Vuelve a sacar la foto.")
+    pend = _pendiente(lectura_id)
     producto = catalogo.obtener(producto_id) if producto_id else None
     return evaluar(pend["lectura"], producto, hoy)
 
@@ -101,9 +138,15 @@ def evaluar_pendiente(lectura_id: str, producto_id: str | None, hoy: date) -> di
 def confirmar(lectura_id: str, c: dict, hoy: date) -> dict:
     """c: producto_id, producto_origen (codigo|lista|nuevo), fecha (None = sin fecha visible),
     fecha_mostrada, trampa, origen, archivo, crear_lote, cantidad, responsable."""
-    pend = _PENDIENTES.get(lectura_id)
-    if not pend:
-        raise ErrorConfirmacion("Lectura no encontrada (¿se reinició el servidor?). Vuelve a sacar la foto.")
+    with _LOCK:
+        return _confirmar(lectura_id, c, hoy)
+
+
+def _confirmar(lectura_id: str, c: dict, hoy: date) -> dict:
+    pend = _pendiente(lectura_id)
+    if any(r["lectura_id"] == lectura_id for r in listar()):
+        # Un doble toque o un reintento no debe crear dos lotes iguales
+        raise ErrorConfirmacion("Esta foto ya se confirmó. Para otro lote, saca una foto nueva.")
     lectura = pend["lectura"]
 
     fecha_final = c.get("fecha") or None
@@ -122,7 +165,7 @@ def confirmar(lectura_id: str, c: dict, hoy: date) -> dict:
     registro = {
         "lectura_id": lectura_id,
         "ts_lectura": pend["ts"], "ts_confirmacion": datetime.now().isoformat(timespec="seconds"),
-        "origen": c.get("origen", "app"), "archivo": c.get("archivo"), "foto_sha": pend["foto_sha"],
+        "origen": c.get("origen", "app"), "archivo": c.get("archivo"), "foto_sha": pend.get("foto_sha"),
         "modo_ia": pend["modo"], "responsable": c.get("responsable", "encargado"),
         "ia": {"fecha": fecha_ia, "confianza": lectura.get("confianza"), "solo_mes_anio": lectura.get("solo_mes_anio"),
                "texto_fecha": lectura.get("texto_fecha"), "texto_leido": lectura.get("texto_leido"),
@@ -130,7 +173,7 @@ def confirmar(lectura_id: str, c: dict, hoy: date) -> dict:
                "alertas": ev["alertas"], "revisar": ev["revisar"]},
         "producto": {"producto_id": producto["producto_id"] if producto else None,
                      "nombre": producto["nombre"] if producto else None,
-                     "origen": c.get("producto_origen"), "por_codigo": pend["producto_por_codigo"]},
+                     "origen": c.get("producto_origen"), "por_codigo": pend.get("producto_por_codigo")},
         "mostrado": {"fecha": fecha_mostrada},
         "final": {"fecha": fecha_final},
         "fecha_ia_correcta": fecha_ia == fecha_final,
@@ -142,10 +185,7 @@ def confirmar(lectura_id: str, c: dict, hoy: date) -> dict:
     if c.get("crear_lote"):
         registro["lote_id"] = _crear_lote(producto, c.get("cantidad"), fecha_final, hoy)
 
-    with _LOCK:
-        ARCHIVO_LECTURAS.parent.mkdir(parents=True, exist_ok=True)
-        with open(ARCHIVO_LECTURAS, "a", encoding="utf-8") as f:
-            f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    archivos.anexar_json(ARCHIVO_LECTURAS, registro)
     return registro
 
 
@@ -162,26 +202,37 @@ def _crear_lote(producto: dict | None, cantidad, fecha: str | None, hoy: date) -
         raise ErrorConfirmacion("Para crear el lote se necesita la fecha de vencimiento.")
     if date.fromisoformat(fecha) < hoy:
         raise ErrorConfirmacion("Esa fecha ya pasó: el producto está vencido y debe retirarse, no venderse.")
+    if date.fromisoformat(fecha) > hoy + timedelta(days=5 * 366):
+        raise ErrorConfirmacion("Esa fecha está a más de 5 años: revisa el año en el envase.")
     with _LOCK:
-        nuevo = not ARCHIVO_LOTES.exists()
-        n = 0 if nuevo else max(0, sum(1 for _ in open(ARCHIVO_LOTES, encoding="utf-8")) - 1)
-        lote_id = f"F{n + 1:04d}"
-        with open(ARCHIVO_LOTES, "a", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            if nuevo:
-                w.writerow(["lote_id", "producto_id", "cantidad", "fecha_vencimiento", "origen_carga"])
-            w.writerow([lote_id, producto["producto_id"], cantidad, fecha, "foto"])
+        previos = archivos.leer_csv(ARCHIVO_LOTES, COLS_LOTES, dtype={"lote_id": str})
+        if ARCHIVO_LOTES.exists() and "fecha_stock" not in pd.read_csv(ARCHIVO_LOTES, nrows=0).columns:
+            # archivos de antes de existir fecha_stock: se agrega la columna (vacía = desde hoy)
+            archivos.escribir_atomico(ARCHIVO_LOTES, previos[COLS_LOTES].to_csv(index=False))
+        # el número sigue al mayor existente (no a la cantidad de líneas: una línea dañada no repite un id)
+        usados = [int(m.group(1)) for x in previos["lote_id"].astype(str) if (m := re.fullmatch(r"F(\d+)", x))]
+        lote_id = f"F{max(usados, default=0) + 1:04d}"
+        archivos.anexar_csv(ARCHIVO_LOTES, COLS_LOTES,
+                            {"lote_id": lote_id, "producto_id": producto["producto_id"], "cantidad": cantidad,
+                             "fecha_vencimiento": fecha, "origen_carga": "foto", "fecha_stock": hoy.isoformat()})
     return lote_id
 
 
 # ---------------------------------------------------------------- consulta y métricas
 
 def listar(origen: str | None = None) -> list[dict]:
-    if not ARCHIVO_LECTURAS.exists():
-        return []
-    with open(ARCHIVO_LECTURAS, encoding="utf-8") as f:
-        regs = [json.loads(l) for l in f if l.strip()]
+    regs = [r for r in archivos.leer_json(ARCHIVO_LECTURAS) if _lectura_valida(r)]
     return [r for r in regs if origen in (None, r["origen"])]
+
+
+def _lectura_valida(r: dict) -> bool:
+    """Un registro con la forma esperada (uno editado a mano o a medias se ignora, no bota las métricas)."""
+    try:
+        return (isinstance(r["lectura_id"], str) and isinstance(r["ia"], dict) and isinstance(r["final"], dict)
+                and isinstance(r["producto"], dict) and isinstance(r["ia"].get("alertas", []), list)
+                and all(k in r for k in ("origen", "modo_ia", "trampa", "fecha_ia_correcta")))
+    except (KeyError, TypeError):
+        return False
 
 
 def _tasa(regs: list[dict]) -> dict:
@@ -218,9 +269,9 @@ def csv_lecturas(origen: str | None = None) -> str:
     w.writerow(["archivo", "fecha_ia", "texto_fecha", "confianza", "alertas", "fecha_confirmada",
                 "fecha_ia_correcta", "producto", "producto_via", "trampa", "trampa_detectada", "lote_creado"])
     for r in listar(origen):
-        w.writerow([r["archivo"] or r["lectura_id"], r["ia"]["fecha"], r["ia"]["texto_fecha"], r["ia"]["confianza"],
-                    " | ".join(r["ia"]["alertas"]), r["final"]["fecha"] or "sin fecha",
+        w.writerow([archivos.celda_segura(x) for x in [r["archivo"] or r["lectura_id"], r["ia"]["fecha"], r["ia"]["texto_fecha"], r["ia"]["confianza"],
+                    " | ".join(map(str, r["ia"].get("alertas") or [])), r["final"]["fecha"] or "sin fecha",
                     "si" if r["fecha_ia_correcta"] else "no", r["producto"]["nombre"] or "",
                     r["producto"]["origen"] or "", "si" if r["trampa"] else "",
-                    {True: "si", False: "no", None: ""}[r["trampa_detectada"]], r["lote_id"] or ""])
+                    {True: "si", False: "no"}.get(r["trampa_detectada"], ""), r.get("lote_id") or ""]])
     return buf.getvalue()
