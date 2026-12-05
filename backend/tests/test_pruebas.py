@@ -2,8 +2,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import barras, catalogo, lecturas, llm, pruebas
-from app.main import DECISIONES, app
+from app import barras, catalogo, decisiones, lecturas, llm, pruebas, resultados
+from app.main import app
 
 HOY = "2026-12-04"
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
@@ -16,7 +16,10 @@ def cliente(monkeypatch, tmp_path):
     monkeypatch.setattr(llm, "ESCENARIO", {"clave": None, "datos": None})
     monkeypatch.setattr(lecturas, "ARCHIVO_LECTURAS", tmp_path / "lecturas.jsonl")
     monkeypatch.setattr(lecturas, "ARCHIVO_LOTES", tmp_path / "lotes_cargados.csv")
+    monkeypatch.setattr(lecturas, "ARCHIVO_PENDIENTES", tmp_path / "pendientes.jsonl")
+    monkeypatch.setattr(decisiones, "ARCHIVO_DECISIONES", tmp_path / "decisiones.jsonl")
     monkeypatch.setattr(catalogo, "ARCHIVO_IMPORTADO", tmp_path / "catalogo_importado.csv")
+    monkeypatch.setattr(resultados, "ARCHIVO_CARGAS", tmp_path / "cargas.csv")
     monkeypatch.setattr(barras, "BUSCAR_EXTERNO", False)
     monkeypatch.setattr(llm, "_llamar", lambda *a, **k: pytest.fail("la simulación no debe llamar a la IA"))
     return TestClient(app)
@@ -77,14 +80,14 @@ def test_volver_a_cero_y_catalogo_de_ejemplo(cliente):
     cliente.post(f"/api/lecturas/{r['lectura_id']}/confirmar",
                  json={"producto_id": "P001", "fecha": r["fecha_vencimiento"], "crear_lote": True,
                        "cantidad": 5, "hoy": HOY})
-    DECISIONES.append({"x": 1})
+    decisiones.registrar({"lote_id": "L0001", "accion_tipo": "aviso", "decision": "aprobada", "hoy": HOY})
     e = cliente.get("/api/pruebas/estado").json()
     assert e["lotes"]["cargados"] == 1 and e["lecturas"]["guardadas"] == 1
 
     r = cliente.post("/api/pruebas/reiniciar",
                      json={"que": ["lotes", "lecturas", "decisiones", "cache", "catalogo_ejemplo"]}).json()
     assert r["estado"]["lotes"]["cargados"] == 0 and r["estado"]["lecturas"]["guardadas"] == 0
-    assert DECISIONES == [] and r["estado"]["catalogo"]["importados"] > 20
+    assert decisiones.listar() == [] and r["estado"]["catalogo"]["importados"] > 20
     assert r["estado"]["lotes"]["demo"] > 0                      # los datos base nunca se borran
 
 
