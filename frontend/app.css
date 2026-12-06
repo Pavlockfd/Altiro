@@ -109,13 +109,13 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 /* descuento y pack: la pegatina de oferta, pegada al borde de la base (amarilla, texto negro: contraste alto).
    Va arriba a la derecha de la columna de la base, para no tapar el texto. */
 :root { --pegatina:#ffd23f; }
-.pegatina { position:absolute; top:-62px; right:max(var(--lado), calc(100% - var(--lado) - 720px)); width:96px; height:96px;
+.pegatina { position:absolute; top:-82px; right:max(var(--lado), calc(100% - var(--lado) - 720px)); width:124px; height:124px;
             border-radius:50%; background:var(--pegatina); color:var(--ink); display:flex; flex-direction:column;
             align-items:center; justify-content:center; transform:rotate(-11deg); box-shadow:0 3px 0 rgba(0,0,0,.18);
             pointer-events:none; }
-.pegatina::after { content:""; position:absolute; inset:6px; border-radius:50%; border:1.5px dashed rgba(20,20,20,.5); }
-.pegatina b { font-size:28px; line-height:1; font-weight:900; letter-spacing:-.045em; }
-.pegatina span { margin-top:4px; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.pegatina::after { content:""; position:absolute; inset:7px; border-radius:50%; border:1.5px dashed rgba(20,20,20,.5); }
+.pegatina b { font-size:37px; line-height:1; font-weight:900; letter-spacing:-.045em; }
+.pegatina span { margin-top:5px; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 .base .btn { background:#fff; border-color:#fff; color:var(--ink); }
 .base .btn:hover { background:#e6e6e6; }
 .base .btn:disabled { background:#2e2e2e; border-color:#2e2e2e; color:#8c8c8c; }
@@ -399,8 +399,9 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base, .acc.recomendada { padding-top:16px; }
   .base .rec-texto { font-size:18px; }
   .base .rec-gana { font-size:14px; }
-  .pegatina { width:84px; height:84px; top:-52px; }
-  .pegatina b { font-size:24px; }
+  .base .pegatina { width:100px; height:100px; top:-62px; }
+  .base .pegatina b { font-size:30px; }
+  .base .pegatina span { font-size:10.5px; }
   .btn-principal { margin-top:12px; min-height:52px; }
 }
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
@@ -419,6 +420,10 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base .rec-gana { margin-top:6px; }
   .btn-principal { margin-top:14px; }
   .base-botones { margin-top:8px; }
+  /* la pegatina entra más en la base: arriba no tapa las fichas, abajo no toca el texto */
+  .pegatina { width:108px; height:108px; top:-64px; }
+  .pegatina b { font-size:32px; }
+  .pegatina span { font-size:11px; }
 }
 /* celular angosto: las tres fichas en una sola fila */
 @media (max-width: 380px) {
@@ -451,6 +456,6 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 /* pantallas muy bajas (celular de lado): la base va a continuación del contenido */
 @media (max-height: 560px) {
   #vista-hoy .base, #vista-cargar > .barra-accion { position:relative; bottom:auto; margin-top:20px; }
-  #vista-hoy .base:has(.pegatina) { margin-top:72px; }   /* espacio para la pegatina */
+  #vista-hoy .base:has(.pegatina) { margin-top:92px; }   /* espacio para la pegatina */
   #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:0; }
 }
