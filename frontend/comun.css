@@ -62,8 +62,9 @@ input:hover, select:hover, textarea:hover { border-color:#858585; }
 label.campo { display:grid; gap:6px; font-size:14px; font-weight:600; color:var(--texto2); }
 .pendiente { border:2px solid var(--pendiente) !important; background:var(--pendiente-fondo) !important; }
 
-/* grupos blancos (con borde, sobre la página blanca) y mensajes */
-.card { background:var(--card); border:1.5px solid var(--line); border-radius:18px; padding:18px 16px; margin-bottom:12px; }
+/* grupos blancos: un borde suave y una sombra corta los despegan de la página blanca */
+:root { --sombra:0 1px 2px rgba(20,20,20,.05), 0 10px 24px -14px rgba(20,20,20,.22); }
+.card { background:var(--card); border:1px solid var(--line-suave); box-shadow:var(--sombra); border-radius:18px; padding:18px 16px; margin-bottom:12px; }
 .alerta, .info, .error, .ok { padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.45; margin:8px 0;
                               border-left:3px solid; }
 .alerta { background:#fff4dc; border-color:var(--pendiente); color:#4a3200; }

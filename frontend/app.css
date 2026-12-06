@@ -80,7 +80,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 /* ficha abierta: negra */
 .ficha-det[open] > .ficha, .tarea:has(.js-conteo:not(:empty)) .ficha-contar { background:var(--ink); border-color:var(--ink); color:#fff; }
 /* lo que abre cada ficha va debajo de la fila (Contar abre su formulario en .js-conteo) */
-.panel { display:none; background:#fff; border:1.5px solid var(--line); border-radius:18px; padding:16px; margin-top:12px; }
+.panel { display:none; background:#fff; border:1px solid var(--line-suave); box-shadow:var(--sombra); border-radius:18px; padding:16px; margin-top:12px; }
 .tarea:has(.det-porque[open]) .panel-porque, .tarea:has(.det-comparar[open]) .panel-comparar { display:block; }
 @supports not selector(:has(*)) { .panel { display:block; } }
 .panel .exp { margin:0; font-size:15.5px; line-height:1.5; }
@@ -106,19 +106,16 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .base .rec-texto { margin:8px 0 0; font-size:21px; line-height:1.26; font-weight:700; letter-spacing:-.02em; }
 .base .rec-gana { margin:8px 0 0; font-size:15px; line-height:1.4; color:#cfcfcf; }
 .base .rec-gana b { color:#fff; }
-/* descuento y pack: el precio nuevo como fleje de góndola (amarillo con texto negro, contraste alto) */
-:root { --fleje:#ffd23f; }
-.base .rec-que { font-size:15px; font-weight:400; color:#cfcfcf; }
-.base .rec-que b { color:#fff; font-weight:700; }
-.fleje { margin-top:10px; display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"etq dcto" "precio antes";
-         align-items:end; gap:4px 12px; padding:9px 14px 11px; border-radius:6px; background:var(--fleje); color:var(--ink); }
-.fl-etq { grid-area:etq; align-self:start; font-size:11.5px; line-height:1.3; font-weight:800; letter-spacing:.06em;
-          text-transform:uppercase; }
-.fl-dcto { grid-area:dcto; justify-self:end; align-self:start; background:var(--ink); color:#fff; font-size:15px; font-weight:800;
-           padding:3px 8px; border-radius:5px; }
-.fl-precio { grid-area:precio; font-size:40px; line-height:1; font-weight:900; letter-spacing:-.045em; }
-.fl-antes { grid-area:antes; justify-self:end; font-size:13.5px; font-weight:600; color:var(--texto2); white-space:nowrap; }
-.fl-antes s { text-decoration-thickness:2px; }
+/* descuento y pack: la pegatina de oferta, pegada al borde de la base (amarilla, texto negro: contraste alto).
+   Va arriba a la derecha de la columna de la base, para no tapar el texto. */
+:root { --pegatina:#ffd23f; }
+.pegatina { position:absolute; top:-62px; right:max(var(--lado), calc(100% - var(--lado) - 720px)); width:96px; height:96px;
+            border-radius:50%; background:var(--pegatina); color:var(--ink); display:flex; flex-direction:column;
+            align-items:center; justify-content:center; transform:rotate(-11deg); box-shadow:0 3px 0 rgba(0,0,0,.18);
+            pointer-events:none; }
+.pegatina::after { content:""; position:absolute; inset:6px; border-radius:50%; border:1.5px dashed rgba(20,20,20,.5); }
+.pegatina b { font-size:28px; line-height:1; font-weight:900; letter-spacing:-.045em; }
+.pegatina span { margin-top:4px; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 .base .btn { background:#fff; border-color:#fff; color:var(--ink); }
 .base .btn:hover { background:#e6e6e6; }
 .base .btn:disabled { background:#2e2e2e; border-color:#2e2e2e; color:#8c8c8c; }
@@ -158,7 +155,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .fin-marca { width:56px; height:56px; border-radius:50%; background:var(--verde); color:#fff; display:grid;
              place-items:center; margin:18px 0 6px; }
 .fin-texto { font-size:16px; color:var(--texto2); margin:10px 0 0; }
-.fin-saltadas { background:#fff; border:1.5px solid var(--line); border-radius:18px; padding:16px; margin-top:20px; display:grid; gap:12px; }
+.fin-saltadas { background:#fff; border:1px solid var(--line-suave); box-shadow:var(--sombra); border-radius:18px; padding:16px; margin-top:20px; display:grid; gap:12px; }
 .fin-saltadas p { margin:0; }
 
 /* ================================================== Hoy: al bajar */
@@ -167,7 +164,13 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .et-frase { margin:0; font-size:15.5px; line-height:1.45; color:var(--texto2); }
 .et-frase b { color:var(--ink); }
 /* cada cuenta en una línea: la cifra y, a su lado, la forma y la palabra */
-.et-cuentas { list-style:none; margin:16px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:10px 22px; }
+/* la tienda entera en una barra: cada parte, del largo de sus lotes (las cifras de abajo dicen cuántos) */
+.et-barra { display:flex; gap:2px; height:10px; margin-top:14px; }
+.et-barra i { min-width:4px; border-radius:2px; }
+.et-barra i:first-child { border-radius:5px 2px 2px 5px; } .et-barra i:last-child { border-radius:2px 5px 5px 2px; }
+.et-vencido { background:var(--ink); } .et-rojo { background:var(--rojo-fondo); }
+.et-amarillo { background:var(--amarillo-fondo); } .et-verde { background:var(--verde); }
+.et-cuentas { list-style:none; margin:14px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:10px 22px; }
 .et-cuentas li { display:flex; align-items:center; gap:8px; border-radius:8px; }
 .et-cuentas b { font-size:30px; line-height:1; font-weight:800; letter-spacing:-.03em; }
 .et-cuentas span { display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:600; white-space:nowrap; }
@@ -396,7 +399,8 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base, .acc.recomendada { padding-top:16px; }
   .base .rec-texto { font-size:18px; }
   .base .rec-gana { font-size:14px; }
-  .fl-precio { font-size:34px; }
+  .pegatina { width:84px; height:84px; top:-52px; }
+  .pegatina b { font-size:24px; }
   .btn-principal { margin-top:12px; min-height:52px; }
 }
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
@@ -446,6 +450,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 #vista-cargar > .pasos, #vista-cargar > #resultadoCarga { max-width:736px; }
 /* pantallas muy bajas (celular de lado): la base va a continuación del contenido */
 @media (max-height: 560px) {
-  #vista-hoy .base, #vista-cargar > .barra-accion { position:static; margin-top:20px; }
+  #vista-hoy .base, #vista-cargar > .barra-accion { position:relative; bottom:auto; margin-top:20px; }
+  #vista-hoy .base:has(.pegatina) { margin-top:72px; }   /* espacio para la pegatina */
   #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:0; }
 }
