@@ -11,6 +11,9 @@
   --pendiente:#c98500; --pendiente-fondo:#fff8e6;
   --foco:#2f5fd0;
   --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* títulos y cifras: letra angosta de letrero, la que ya trae cada sistema (sin fuentes externas) */
+  --fuente-titulo: "Bahnschrift", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Arial Narrow",
+                   "Liberation Sans Narrow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 * { box-sizing:border-box; }
 body { margin:0; font:16px/1.45 var(--fuente); background:var(--bg); color:var(--ink);
@@ -19,6 +22,8 @@ main { max-width:960px; margin:auto; padding:0 16px 120px; }
 h1 { font-size:22px; margin:0; font-weight:800; letter-spacing:-.03em; }
 h2 { font-size:28px; line-height:1.15; margin:20px 0 6px; font-weight:800; letter-spacing:-.03em; }
 h3 { font-size:18px; line-height:1.25; margin:0 0 8px; font-weight:800; letter-spacing:-.015em; }
+h1, h2, h3 { font-family:var(--fuente-titulo); font-stretch:condensed; letter-spacing:0; }
+h1 small { font-family:var(--fuente); font-stretch:normal; }
 small, .ayuda { color:var(--muted); font-size:14px; }
 .ayuda { margin:0 0 16px; line-height:1.45; }
 p { text-wrap:pretty; }

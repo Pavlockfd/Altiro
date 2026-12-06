@@ -482,3 +482,15 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   #vista-hoy .base:has(.pegatina) { margin-top:92px; }   /* espacio para la pegatina */
   #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:0; }
 }
+
+/* ================================================== tipografía de letrero: títulos y cifras grandes en letra angosta
+   (Bahnschrift en Windows, Avenir Next Condensed en Mac y iPhone, Roboto Condensed en Android). El texto corrido
+   y los botones siguen en la letra del sistema, que se lee mejor en tamaño chico. */
+.tarea-titulo, .cifra b, .heroe-valor, .kpi b, .et-cuentas b, .dia-num, .pegatina b, .med-texto b, .lectura-valor,
+.lote-creado h3 { font-family:var(--fuente-titulo); font-stretch:condensed; letter-spacing:0; }
+.tarea-titulo { font-size:clamp(42px, 12.6vw, 60px); line-height:.98; }
+.cifra b { font-size:60px; }
+.heroe-valor { font-size:60px; }
+h1 { font-size:25px; }
+/* rótulos chicos en mayúsculas espaciadas, como en una etiqueta */
+.cifras-titulo, .base .rec-titulo { text-transform:uppercase; letter-spacing:.07em; font-size:12px; font-weight:700; }
