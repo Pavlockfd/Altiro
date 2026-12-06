@@ -55,8 +55,37 @@ def cerrados(hoy: date) -> set[str]:
 
 # ---------------------------------------------------------------- stock
 
+def _vendido_hoy(lotes: pd.DataFrame, cont: pd.DataFrame, vendidas: dict, hoy: date) -> dict[str, float]:
+    """Unidades vendidas hoy por producto que aún hay que restar del stock.
+
+    Si hoy se contó un lote del producto, las ventas anotadas antes del conteo ya están reflejadas en lo contado:
+    solo se restan las posteriores.
+    """
+    total = {pid: float(u) for (pid, f), u in vendidas.items() if f == hoy}
+    if not total or cont.empty:
+        return total
+    de_hoy = cont[cont["fecha"] == hoy.isoformat()]
+    if de_hoy.empty:
+        return total
+    producto = dict(zip(lotes["lote_id"], lotes["producto_id"]))
+    ultimo: dict[str, str] = {}
+    for c in de_hoy.itertuples():
+        pid = producto.get(c.lote_id)
+        if pid and str(c.registrado) > ultimo.get(pid, ""):
+            ultimo[pid] = str(c.registrado)
+    if not ultimo:
+        return total
+    from . import ventas   # aquí para evitar import circular
+    reales = ventas.vendido_hoy_desde(hoy)
+    for pid, desde in ultimo.items():
+        filas = reales[(reales["producto_id"] == pid) & (reales["registrado"].astype(str) > desde)]
+        total[pid] = float(filas["unidades"].sum())
+    return total
+
+
 def stock_lotes(lotes: pd.DataFrame, ventas: pd.DataFrame, pron: pd.DataFrame, hoy: date) -> dict[str, dict]:
-    """Stock al inicio de `hoy` de cada lote: {lote_id: {stock, origen, fecha_base}}.
+    """Stock de cada lote en este momento: {lote_id: {stock, origen, fecha_base}}. Al de los días anteriores se le
+    resta lo vendido hoy hasta ahora.
 
     `lotes` necesita lote_id, producto_id, cantidad, fecha_vencimiento (date) y fecha_stock (date: día en que
     `cantidad` era cierta; si falta, se asume `hoy`).
@@ -82,6 +111,7 @@ def stock_lotes(lotes: pd.DataFrame, ventas: pd.DataFrame, pron: pd.DataFrame, h
         v = ventas.copy()
         v["fecha"] = pd.to_datetime(v["fecha"]).dt.date
         vendidas = v.groupby(["producto_id", "fecha"])["unidades"].sum().to_dict()
+    vendido_hoy = _vendido_hoy(lotes, cont, vendidas, hoy)
 
     out: dict[str, dict] = {}
     for pid, grupo in lotes.groupby("producto_id"):
@@ -97,9 +127,9 @@ def stock_lotes(lotes: pd.DataFrame, ventas: pd.DataFrame, pron: pd.DataFrame, h
                     if f == dia:
                         stock[i] = cant
                         estado[i] = (origen, f)
-            if dia == hoy:
-                break
-            if (pid, dia) in vendidas:
+            if dia == hoy:   # hoy solo se resta lo ya vendido (venta en caja o anotada), nunca lo pronosticado
+                demanda = vendido_hoy.get(pid, 0.0)
+            elif (pid, dia) in vendidas:
                 demanda = float(vendidas[(pid, dia)])
             elif pid in pron.index:
                 demanda = float(pron.loc[pid].get(dia.weekday(), 0.0))
@@ -112,6 +142,8 @@ def stock_lotes(lotes: pd.DataFrame, ventas: pd.DataFrame, pron: pd.DataFrame, h
                     sale = min(stock[i], demanda)
                     stock[i] -= sale
                     demanda -= sale
+            if dia == hoy:
+                break
             dia += timedelta(days=1)
         for i in ids:
             origen, f = estado[i]
@@ -140,7 +172,7 @@ def registrar_conteo(lote_id: str, cantidad: int, hoy: date, responsable: str = 
         raise ErrorInventario("Indica cuántas unidades quedan (0 o más).")
     if cantidad > int(lote["cantidad"]):
         raise ErrorInventario(f"Ese lote ingresó con {int(lote['cantidad'])} u.: no pueden quedar más.")
-    ahora = datetime.now().isoformat(timespec="seconds")
+    ahora = datetime.now().isoformat(timespec="microseconds")   # se compara con la hora de las ventas de hoy
     _agregar(ARCHIVO_CONTEOS, COLS_CONTEOS, {"lote_id": lote_id, "fecha": hoy.isoformat(), "cantidad": cantidad,
                                              "responsable": responsable, "registrado": ahora})
     if cantidad == 0:

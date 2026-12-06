@@ -19,9 +19,12 @@ const Recorrido = (() => {
             "una sola acción. Al aprobarla entrega los pasos: cartel para imprimir, precio nuevo y mensaje de WhatsApp." },
     { vista:"hoy", sel:"#semana", titulo:"Lo que viene esta semana",
       texto:"Lo que vence en los próximos 7 días, para adelantarse. Toca un día para ver qué productos son." },
-    { vista:"cargar", sel:"#paso2", titulo:"Llegó mercadería",
+    { vista:"cargar", modo:"recibir", sel:"#paso2", titulo:"Llegó mercadería",
       texto:"Registrar un lote toma segundos: el producto (código de barras o nombre), una foto de la fecha de " +
             "vencimiento, que la IA lee, y la cantidad. Si la IA duda, pide escribirla mirando el envase." },
+    { vista:"cargar", modo:"vender", sel:"#ventaCaja", titulo:"Cada venta baja el inventario",
+      texto:"Al vender, se saca una foto al código (o se busca el producto) y el stock baja al tiro, del lote que vence " +
+            "primero. Así AlTiro sabe en todo momento cuánto queda de cada lote." },
     { vista:"resultados", sel:"#resHeroe", titulo:"Resultados que se miden",
       texto:"Lo botado de verdad al retirar lotes, día a día y por categoría. Lo evitado por las acciones se marca " +
             "como estimado. En esta demo es un historial de ejemplo sintético, no resultados de un local real." },
@@ -75,6 +78,7 @@ const Recorrido = (() => {
     sessionStorage.setItem(CLAVE, String(i));
     const paso = PASOS[i], mio = ++turno;
     if ((location.hash || "#hoy").slice(1) !== paso.vista) location.hash = paso.vista;
+    if (paso.modo) mostrarModo(paso.modo);   // Recibir y vender: qué mitad de la pestaña mostrar
     globo.innerHTML = Vistas.recorrido(paso, i, PASOS.length);
     objetivo = paso.sel ? await esperar(paso.sel) : null;
     if (mio !== turno) return;                 // se avanzó mientras esperaba

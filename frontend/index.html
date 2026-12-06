@@ -24,7 +24,7 @@
       <path d="M8 3.5v3M16 3.5v3M4 9h16"/><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8.5 14l2.5 2.5 4.5-5"/></svg></span>Hoy</a>
     <a href="#cargar" data-vista="cargar"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3.5 8l8.5-4 8.5 4v8.5l-8.5 4-8.5-4z"/><path d="M3.5 8l8.5 4 8.5-4M12 12v8.5"/></svg></span>Recibir</a>
+      <path d="M3.5 8l8.5-4 8.5 4v8.5l-8.5 4-8.5-4z"/><path d="M3.5 8l8.5 4 8.5-4M12 12v8.5"/></svg></span>Recibir y vender</a>
     <a href="#resultados" data-vista="resultados"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg></span>Resultados</a>
@@ -79,8 +79,35 @@
 
   <!-- ============================================ CARGAR LOTE -->
   <section id="vista-cargar" data-vista="cargar" hidden>
-    <h2>Llegó mercadería</h2>
+    <h2>Recibir y vender</h2>
+    <div class="modos" role="tablist" aria-label="Qué quieres registrar">
+      <button type="button" role="tab" id="tabRecibir" data-modo="recibir" aria-controls="modoRecibir" aria-selected="true">Llegó mercadería</button>
+      <button type="button" role="tab" id="tabVender" data-modo="vender" aria-controls="modoVender" aria-selected="false">Registrar venta</button>
+    </div>
 
+    <!-- ---------------------------------------- VENDER -->
+    <div id="modoVender" role="tabpanel" aria-labelledby="tabVender" hidden>
+      <div class="card" id="ventaCaja">
+        <h3>¿Qué se vendió?</h3>
+        <p class="leido">Sácale una foto al código de barras con el celular, o busca el producto por nombre.</p>
+        <div id="ventaCajaSelector"></div>
+        <div class="fila-campo">
+          <label class="campo campo-unidades">Unidades
+            <input type="number" id="ventaCajaUnidades" min="1" max="1000" step="any" value="1" inputmode="decimal"></label>
+          <button type="button" class="btn" id="ventaCajaGuardar">Registrar venta</button>
+        </div>
+      </div>
+
+      <div id="ventaCajaEstado" aria-live="polite"></div>
+
+      <div class="card">
+        <h3>Vendido hoy</h3>
+        <div id="ventasHoy"></div>
+      </div>
+    </div>
+
+    <!-- ---------------------------------------- RECIBIR -->
+    <div id="modoRecibir" role="tabpanel" aria-labelledby="tabRecibir">
     <div class="card pasos">
       <section class="paso" id="paso1">
         <span class="paso-num" aria-hidden="true">1</span>
@@ -128,6 +155,7 @@
       <button type="button" class="btn btn-ancho" id="btnCrear" disabled>Crear lote</button>
     </div>
     <div id="resultadoCarga" aria-live="polite"></div>
+    </div>
   </section>
 
   <!-- ============================================ RESULTADOS -->
@@ -201,7 +229,8 @@
       <div id="importacionVentas"></div>
       <details class="venta-manual">
         <summary>Opción 2 · Anotar a mano (si tu caja no exporta)</summary>
-        <p class="leido">Al cerrar el día, anota cuánto vendiste de cada perecible.</p>
+        <p class="leido">Al cerrar el día, anota cuánto vendiste de cada perecible. Reemplaza lo anotado ese día para
+          ese producto: si ya registras cada venta en «Recibir y vender», no hace falta.</p>
         <div id="ventaSelector"></div>
         <div class="form-retiro">
           <label class="campo">Unidades vendidas <input type="number" id="ventaUnidades" min="0" step="any" inputmode="decimal" placeholder="Ej. 12"></label>
@@ -216,7 +245,7 @@
       <h3>Buscar en el catálogo</h3>
       <input type="search" id="catBuscar" placeholder="Nombre o código de barras" autocomplete="off" aria-label="Buscar en el catálogo">
       <div class="tabla-scroll"><table class="tabla">
-        <thead><tr><th>Producto</th><th>Categoría</th><th>Código</th><th>Vida útil</th></tr></thead>
+        <thead><tr><th>Producto</th><th>Categoría</th><th>Código</th><th>Vence en</th></tr></thead>
         <tbody id="catTabla"></tbody></table></div>
     </div>
   </section>

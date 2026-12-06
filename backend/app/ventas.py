@@ -177,6 +177,51 @@ def registrar(producto_id: str, unidades: float, fecha: date, hoy: date) -> dict
     return fila
 
 
+MAX_UNIDADES_VENTA = 1000     # una venta en caja (un cliente)
+
+
+def vender(producto_id: str, unidades: float, hoy: date) -> dict:
+    """Venta en el momento (pestaña Recibir y vender): se SUMA a lo vendido hoy y el stock baja al tiro.
+
+    Cada venta queda como una fila con origen "caja"; `registrado` (con microsegundos) la identifica para deshacerla.
+    """
+    if not catalogo.obtener(producto_id):
+        raise ErrorVentas("El producto no está en tu lista.")
+    if not 0 < unidades <= MAX_UNIDADES_VENTA:
+        raise ErrorVentas(f"Escribe cuántas unidades se vendieron (entre 1 y {MAX_UNIDADES_VENTA}).")
+    fila = {"fecha": hoy.isoformat(), "producto_id": producto_id, "unidades": round(float(unidades), 2),
+            "origen": "caja", "registrado": datetime.now().isoformat(timespec="microseconds")}
+    with _LOCK:
+        archivos.anexar_csv(ARCHIVO, COLUMNAS, fila)
+    return fila
+
+
+def deshacer(producto_id: str, registrado: str, hoy: date) -> bool:
+    """Borra una venta en caja de hoy (la que se registró en `registrado`). Las de días anteriores no se tocan."""
+    with _LOCK:
+        df = leer()
+        es = ((df["origen"] == "caja") & (df["producto_id"] == producto_id) & (df["registrado"] == registrado)
+              & (df["fecha"] == hoy.isoformat()))
+        if not es.any():
+            return False
+        df = df.drop(index=es[es].index[0])
+        archivos.escribir_atomico(ARCHIVO, df[COLUMNAS].to_csv(index=False))
+    return True
+
+
+def de_hoy(hoy: date) -> list[dict]:
+    """Ventas en caja de hoy, la más reciente primero."""
+    df = leer()
+    df = df[(df["origen"] == "caja") & (df["fecha"] == hoy.isoformat())].sort_values("registrado", ascending=False)
+    return df[["producto_id", "unidades", "registrado"]].to_dict("records")
+
+
+def vendido_hoy_desde(hoy: date) -> pd.DataFrame:
+    """Ventas reales de hoy con la hora en que se anotaron (para no restar dos veces lo que ya reflejó un conteo)."""
+    df = leer()
+    return df[df["fecha"] == hoy.isoformat()][["producto_id", "unidades", "registrado"]]
+
+
 def resumen(hoy: date) -> dict:
     """Qué ventas tiene el motor: días, productos y si alcanzan para calcular bien."""
     df = leer()

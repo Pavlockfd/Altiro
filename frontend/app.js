@@ -14,6 +14,7 @@ function mostrarVista() {
   if (vista === "hoy") { cargarTablero(); pintarBienvenida(); }
   if (vista === "catalogo") { pintarCatalogo(); cargarLocal(); pintarVentas(); }
   if (vista === "resultados") { cargarTablero(); pintarResultados(); }
+  if (vista === "cargar" && !$("#modoVender").hidden) pintarVentasHoy();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", mostrarVista);
@@ -365,6 +366,64 @@ function reiniciarCarga() {
   validar();
 }
 
+// ================================================== VENDER (en la pestaña Recibir y vender)
+// Cada venta se suma a lo vendido hoy y baja el stock al tiro. El producto se elige con foto del código o por nombre.
+function mostrarModo(modo) {
+  const vender = modo === "vender";
+  $("#modoVender").hidden = !vender;
+  $("#modoRecibir").hidden = vender;
+  document.querySelectorAll(".modos [data-modo]").forEach(b => b.setAttribute("aria-selected", b.dataset.modo === modo));
+  localStorage.setItem("altiro_modo_cargar", modo);
+  if (vender) pintarVentasHoy();
+}
+document.querySelector(".modos").addEventListener("click", e => {
+  const b = e.target.closest("[data-modo]");
+  if (b) mostrarModo(b.dataset.modo);
+});
+
+async function pintarVentasHoy() {
+  try { $("#ventasHoy").innerHTML = Vistas.ventasHoy(await api(`/api/ventas/hoy?hoy=${hoy()}`)); }
+  catch (err) { $("#ventasHoy").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+}
+
+async function venderProducto(p, unidades) {
+  if (!(unidades > 0)) {
+    $("#ventaCajaEstado").innerHTML = Vistas.mensaje("error", "Escribe cuántas unidades se vendieron (1 o más).");
+    return false;
+  }
+  try {
+    const r = await postJSON("/api/ventas/caja", { producto_id:p.producto_id, unidades, hoy:hoy() });
+    $("#ventaCajaEstado").innerHTML = Vistas.ventaRegistrada(r);
+    pintarVentasHoy();
+    return true;
+  } catch (err) {
+    $("#ventaCajaEstado").innerHTML = Vistas.mensaje("error", esc(err.message));
+    return false;
+  }
+}
+
+let productoCaja = null;
+const selectorCaja = selectorProducto($("#ventaCajaSelector"), { alCambiar(p) { productoCaja = p; } });
+$("#ventaCajaGuardar").addEventListener("click", async () => {
+  if (!productoCaja) return ($("#ventaCajaEstado").innerHTML = Vistas.mensaje("error", "Elige el producto."));
+  if (await venderProducto(productoCaja, +$("#ventaCajaUnidades").value)) {
+    selectorCaja.limpiar(); productoCaja = null;
+    $("#ventaCajaUnidades").value = "1";
+  }
+});
+
+$("#modoVender").addEventListener("click", async e => {
+  const b = e.target.closest("[data-accion=deshacer-venta]");
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const r = await postJSON("/api/ventas/caja/deshacer", { producto_id:b.dataset.id, registrado:b.dataset.registrado, hoy:hoy() });
+    $("#ventaCajaEstado").innerHTML = Vistas.ventaDeshecha(Catalogo.porId(b.dataset.id)?.nombre || "", r.stock);
+  } catch (err) { $("#ventaCajaEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+  pintarVentasHoy();
+});
+mostrarModo(localStorage.getItem("altiro_modo_cargar") === "vender" ? "vender" : "recibir");
+
 // ================================================== DATOS DEL LOCAL (en la pestaña Catálogo)
 async function cargarLocal() {
   const d = await api("/api/local").catch(() => ({}));
@@ -440,15 +499,30 @@ async function pintarResultados() {
 $("#resDias").addEventListener("change", pintarResultados);
 
 // ================================================== CATÁLOGO
-async function pintarCatalogo() {
-  await Catalogo.cargar(true);
+const catAbiertos = new Set();   // productos con sus lotes a la vista (se mantienen al buscar)
+let catVenc = {};
+function pintarFilasCatalogo() {
   const q = $("#catBuscar").value;
   const lista = q.trim() ? Catalogo.buscar(q, 200) : Catalogo.lista.slice(-200).reverse();
+  $("#catTabla").innerHTML = lista.map(p => Vistas.filaCatalogo(p, catVenc[p.producto_id],
+                                                                catAbiertos.has(p.producto_id))).join("");
+}
+async function pintarCatalogo() {
+  [, catVenc] = await Promise.all([Catalogo.cargar(true),
+                                   api(`/api/productos/vencimientos?hoy=${hoy()}`).catch(() => ({}))]);
   $("#catResumen").textContent = Vistas.resumenCatalogo(Catalogo.lista.length,
                                                          Catalogo.lista.filter(p => p.codigo_barras).length);
-  $("#catTabla").innerHTML = lista.map(Vistas.filaCatalogo).join("");
+  pintarFilasCatalogo();
 }
-$("#catBuscar").addEventListener("input", pintarCatalogo);
+$("#catBuscar").addEventListener("input", pintarFilasCatalogo);
+$("#catTabla").addEventListener("click", e => {
+  const b = e.target.closest('[data-accion="ver-lotes"]');
+  if (!b) return;
+  const id = b.dataset.id;
+  catAbiertos.has(id) ? catAbiertos.delete(id) : catAbiertos.add(id);
+  pintarFilasCatalogo();
+  $(`#catTabla [data-id="${CSS.escape(id)}"]`)?.focus();
+});
 
 let archivoCatalogo = null;
 $("#archivoCatalogo").addEventListener("change", e => {
