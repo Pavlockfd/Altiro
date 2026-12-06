@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">  <!-- sin ícono por ahora (lo define diseño); evita un error 404 en la consola -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f3f0">
 <title>AlTiro · perecibles que se venden a tiempo</title>
 <link rel="stylesheet" href="/static/comun.css">
 <link rel="stylesheet" href="/static/app.css">
@@ -16,11 +17,20 @@
 -->
 <header>
   <h1>AlTiro <small>Minimarket demo · datos sintéticos</small></h1>
+  <!-- En celular va abajo, al alcance del pulgar; en pantallas anchas, arriba a la derecha -->
   <nav aria-label="Secciones">
-    <a href="#hoy" data-vista="hoy">Hoy</a>
-    <a href="#cargar" data-vista="cargar">Llegó mercadería</a>
-    <a href="#resultados" data-vista="resultados">Resultados</a>
-    <a href="#catalogo" data-vista="catalogo">Mi local</a>
+    <a href="#hoy" data-vista="hoy"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 3.5v3M16 3.5v3M4 9h16"/><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8.5 14l2.5 2.5 4.5-5"/></svg></span>Hoy</a>
+    <a href="#cargar" data-vista="cargar"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3.5 8l8.5-4 8.5 4v8.5l-8.5 4-8.5-4z"/><path d="M3.5 8l8.5 4 8.5-4M12 12v8.5"/></svg></span>Llegó mercadería</a>
+    <a href="#resultados" data-vista="resultados"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg></span>Resultados</a>
+    <a href="#catalogo" data-vista="catalogo"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9.5 20v-5.5h5V20"/></svg></span>Mi local</a>
   </nav>
 </header>
 
@@ -30,79 +40,90 @@
     <!-- Primera vez: bienvenida con los pasos para dejar la app lista (se oculta al terminar o al cerrarla) -->
     <div id="bienvenida" hidden></div>
 
-    <!-- Estado de la tienda de un vistazo: cuántos lotes están bien y cuántos necesitan algo -->
-    <div id="estado"></div>
-
-    <!-- La guía del día: una tarea a la vez, con el siguiente paso siempre a la vista -->
-    <h2>Qué hacer hoy</h2>
-    <p class="ayuda" id="guiaResumen">Cargando…</p>
+    <!-- La guía del día: una tarea a la vez, con la decisión siempre a la vista (abajo, sobre la navegación) -->
+    <h2 class="solo-lector">Qué hacer hoy</h2>
+    <div class="guia-resumen" id="guiaResumen">Cargando…</div>
     <div id="guia" aria-live="polite"></div>
 
-    <!-- Lo que vence en los próximos 7 días (gráfico; tocar un día muestra los productos) -->
-    <div id="semana"></div>
+    <!-- Al bajar: cómo está la tienda, lo que viene en la semana y las listas completas -->
+    <div class="hoy-abajo">
+      <!-- Estado de la tienda de un vistazo: cuántos lotes están bien y cuántos necesitan algo -->
+      <div id="estado"></div>
 
-    <!-- Las mismas tareas en una lista, para quien prefiere verlas todas juntas -->
-    <details class="card" id="lista">
-      <summary id="listaTitulo">Ver todas las tareas en una lista</summary>
-      <section id="retirar" hidden></section>
-      <section id="enRiesgo">
-        <h2>En riesgo</h2>
-        <div id="lotes"></div>
-      </section>
-    </details>
+      <!-- Lo que vence en los próximos 7 días (gráfico; tocar un día muestra los productos) -->
+      <div id="semana"></div>
 
-    <details class="card inventario" id="inventario">
-      <summary id="inventarioTitulo">Todo lo que tienes en la tienda</summary>
-      <p class="leido">Stock estimado con la venta de cada día. Si cuentas un lote, ese número manda desde hoy.</p>
-      <div class="tabla-scroll"><table class="tabla">
-        <thead><tr><th>Producto</th><th>Quedan</th><th>Estado</th><th></th></tr></thead>
-        <tbody id="inventarioTabla"></tbody></table></div>
-    </details>
+      <div class="card plegables">
+        <!-- Las mismas tareas en una lista, para quien prefiere verlas todas juntas -->
+        <details id="lista">
+          <summary id="listaTitulo">Ver todas las tareas en una lista</summary>
+          <section id="retirar" hidden></section>
+          <section id="enRiesgo">
+            <h2>En riesgo</h2>
+            <div id="lotes"></div>
+          </section>
+        </details>
 
-    <p class="leido">AlTiro sugiere y tú decides: nada cambia de precio ni se envía sin tu aprobación. Los precios solo
-      bajan, nunca bajo el costo. Los avisos van solo a clientes que aceptaron recibirlos.</p>
+        <details class="inventario" id="inventario">
+          <summary id="inventarioTitulo">Todo lo que tienes en la tienda</summary>
+          <p class="leido">Stock estimado con la venta de cada día. Si cuentas un lote, ese número manda desde hoy.</p>
+          <div class="tabla-scroll"><table class="tabla">
+            <thead><tr><th>Producto</th><th>Quedan</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="inventarioTabla"></tbody></table></div>
+        </details>
+      </div>
+
+      <p class="leido nota">AlTiro sugiere y tú decides: nada cambia de precio ni se envía sin tu aprobación. Los precios
+        solo bajan, nunca bajo el costo. Los avisos van solo a clientes que aceptaron recibirlos.</p>
+    </div>
   </section>
 
   <!-- ============================================ CARGAR LOTE -->
   <section id="vista-cargar" data-vista="cargar" hidden>
     <h2>Llegó mercadería</h2>
-    <p class="ayuda">Registra cada producto que llega, en 3 pasos: <b>1.</b> qué producto es, <b>2.</b> una foto de su
-      fecha de vencimiento (AlTiro la lee) y <b>3.</b> cuántas unidades llegaron. Desde ahí, AlTiro lo vigila por ti.</p>
+    <p class="ayuda">Registra cada producto que llega. Desde ahí, AlTiro lo vigila por ti.</p>
 
-    <div class="card paso" id="paso1">
-      <div class="paso-num">1</div>
-      <div><h3>Producto</h3><div id="selector"></div></div>
-    </div>
+    <div class="card pasos">
+      <section class="paso" id="paso1">
+        <span class="paso-num" aria-hidden="true">1</span>
+        <div class="paso-cuerpo"><h3>Producto</h3><div id="selector"></div></div>
+      </section>
 
-    <div class="card paso" id="paso2">
-      <div class="paso-num">2</div>
-      <div>
-        <h3>Fecha de vencimiento</h3>
-        <div id="fechaInicio" class="selector">
-          <label class="btn btn-ancho">📷 Foto de la fecha
-            <input type="file" id="fotoFecha" accept="image/*" capture="environment" hidden></label>
-          <button type="button" class="btn-link" id="aMano">No tiene fecha legible: escribirla a mano</button>
+      <section class="paso" id="paso2">
+        <span class="paso-num" aria-hidden="true">2</span>
+        <div class="paso-cuerpo">
+          <h3>Fecha de vencimiento</h3>
+          <div id="fechaInicio" class="selector">
+            <label class="btn btn-sec btn-ancho"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 8.5A2 2 0 015.5 6.5h2l1.5-2.5h6l1.5 2.5h2a2 2 0 012 2v9.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/>
+              <circle cx="12" cy="13" r="3.8"/></svg>Sacar foto a la fecha
+              <input type="file" id="fotoFecha" accept="image/*" capture="environment" hidden></label>
+            <button type="button" class="btn-link" id="aMano">No tiene fecha legible: escribirla a mano</button>
+          </div>
+          <div id="fechaLectura"></div>
+          <div id="fechaCampo" hidden>
+            <div id="fechaAvisos"></div>
+            <label class="campo campo-fecha"><span id="fechaEtiqueta">Fecha de vencimiento</span>
+              <input type="date" id="fechaFinal"></label>
+            <button type="button" class="btn-link" id="otraFoto">Sacar otra foto</button>
+          </div>
         </div>
-        <div id="fechaLectura"></div>
-        <div id="fechaCampo" hidden>
-          <div id="fechaAvisos"></div>
-          <label class="campo"><span id="fechaEtiqueta">Fecha de vencimiento</span>
-            <input type="date" id="fechaFinal"></label>
-          <button type="button" class="btn-link" id="otraFoto">Sacar otra foto</button>
+      </section>
+
+      <section class="paso" id="paso3">
+        <span class="paso-num" aria-hidden="true">3</span>
+        <div class="paso-cuerpo">
+          <h3><label for="cantidad">Unidades recibidas</label></h3>
+          <div class="con-unidad">
+            <input type="number" id="cantidad" min="1" max="10000" inputmode="numeric" placeholder="Ej. 12">
+            <span aria-hidden="true">u.</span>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
 
-    <div class="card paso" id="paso3">
-      <div class="paso-num">3</div>
-      <div>
-        <h3>Unidades recibidas</h3>
-        <input type="number" id="cantidad" min="1" max="10000" inputmode="numeric" placeholder="Ej. 12"
-               aria-label="Unidades recibidas">
-      </div>
-    </div>
-
-    <div class="barra-accion">
+    <div class="barra-accion base">
       <div class="falta" id="falta" aria-live="polite"></div>
       <button type="button" class="btn btn-ancho" id="btnCrear" disabled>Crear lote</button>
     </div>
@@ -111,33 +132,36 @@
 
   <!-- ============================================ RESULTADOS -->
   <section id="vista-resultados" data-vista="resultados" hidden>
-    <h2>Resultados</h2>
-    <p class="ayuda">Lo que pasó de verdad: lo que se botó y donó al retirar lotes vencidos, las acciones que se
-      aprobaron y cuánto toma cargar un lote.</p>
-    <label class="campo">Período
-      <select id="resDias">
-        <option value="7">Últimos 7 días</option>
-        <option value="28" selected>Últimas 4 semanas</option>
-      </select></label>
+    <div class="titulo-fila">
+      <h2>Resultados</h2>
+      <label class="pildora"><span class="solo-lector">Período</span>
+        <select id="resDias">
+          <option value="7">Últimos 7 días</option>
+          <option value="28" selected>Últimas 4 semanas</option>
+        </select></label>
+    </div>
+
+    <div class="card res-principal">
+      <div id="resHeroe"></div>
+      <h3 class="graf-titulo">Lo botado, día a día</h3>
+      <div id="resGrafico"></div>
+      <details><summary>Ver como tabla</summary><div id="resSerie"></div></details>
+    </div>
     <div class="card">
       <h3>Lo que está en juego hoy</h3>
       <div id="enJuego"></div>
       <details><summary>Ver el detalle</summary><section class="kpis" id="kpis"></section></details>
     </div>
     <div class="card">
-      <div id="resHeroe"></div>
-      <h3>Lo botado, día a día</h3>
-      <div id="resGrafico"></div>
-      <details><summary>Ver como tabla</summary><div id="resSerie"></div></details>
-    </div>
-    <div class="card">
       <h3>¿En qué se bota más?</h3>
       <div id="resGraficoCat"></div>
       <details><summary>Ver como tabla</summary><div id="resCategorias"></div></details>
     </div>
-    <details class="card"><summary>Todas las cifras</summary><section class="kpis" id="resKpis"></section></details>
-    <div class="card"><h3>Lotes retirados</h3><div id="resRetiros"></div></div>
-    <ul class="leido" id="resNotas"></ul>
+    <div class="card plegables">
+      <details><summary>Todas las cifras</summary><section class="kpis" id="resKpis"></section></details>
+      <details><summary>Lotes retirados</summary><div id="resRetiros"></div></details>
+    </div>
+    <ul class="leido notas" id="resNotas"></ul>
   </section>
 
   <!-- ============================================ CATÁLOGO -->
@@ -148,8 +172,10 @@
     <div class="card">
       <h3>Nombre del local</h3>
       <p class="leido">Aparece en los carteles y en los mensajes a clientes.</p>
-      <label class="campo">Nombre <input type="text" id="localNombre" maxlength="80" placeholder="Ej. Almacén Doña Rosa"></label>
-      <button class="btn btn-sec" id="localGuardar">Guardar</button>
+      <div class="fila-campo">
+        <label class="campo">Nombre <input type="text" id="localNombre" maxlength="80" placeholder="Ej. Almacén Doña Rosa"></label>
+        <button class="btn btn-sec" id="localGuardar">Guardar</button>
+      </div>
       <div id="localEstado"></div>
     </div>
 
@@ -174,7 +200,7 @@
         <input type="file" id="archivoVentas" accept=".xlsx,.xls,.ods,.csv,.txt" hidden></label>
       <div id="importacionVentas"></div>
       <details class="venta-manual">
-        <summary><b>Opción 2 · Anotar a mano</b> (si tu caja no exporta)</summary>
+        <summary>Opción 2 · Anotar a mano (si tu caja no exporta)</summary>
         <p class="leido">Al cerrar el día, anota cuánto vendiste de cada perecible.</p>
         <div id="ventaSelector"></div>
         <div class="form-retiro">
@@ -188,7 +214,7 @@
 
     <div class="card">
       <h3>Buscar en el catálogo</h3>
-      <input type="search" id="catBuscar" placeholder="Nombre o código de barras" autocomplete="off">
+      <input type="search" id="catBuscar" placeholder="Nombre o código de barras" autocomplete="off" aria-label="Buscar en el catálogo">
       <div class="tabla-scroll"><table class="tabla">
         <thead><tr><th>Producto</th><th>Categoría</th><th>Código</th><th>Vida útil</th></tr></thead>
         <tbody id="catTabla"></tbody></table></div>
