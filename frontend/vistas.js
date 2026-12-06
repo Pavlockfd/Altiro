@@ -31,6 +31,11 @@ const ICONO = {
   info:     icono('<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5"/>', { tam:17 }),
   lupa:     icono('<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M11 8.5v5M8.5 11h5"/>', { tam:18, clase:"lupa" }),
   codigo:   icono('<path d="M3.5 8V5.5h3M17.5 5.5h3V8M3.5 16v2.5h3M17.5 18.5h3V16"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>', { tam:22, grosor:2 }),
+  porque:   icono('<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5"/>', { tam:17 }),
+  comparar: icono('<path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/>', { tam:17 }),
+  contar:   icono('<path d="M5 9h14M5 15h14M10 4l-2 16M16 4l-2 16"/>', { tam:17 }),
+  tarde:    icono('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.2 2"/>', { tam:18 }),
+  no:       icono('<path d="M6 6l12 12M18 6L6 18"/>', { tam:17, grosor:2.4 }),
 };
 
 // Unidades de un lote: cuántas se venden solas, cuántas salva la acción y cuántas se botarían (misma cuenta en
@@ -41,15 +46,17 @@ const unidadesLote = (l, a) => {
   return { total, vende, salva, sinNada:total - vende, conAccion:total - vende - salva };
 };
 
-// Cabecera de una tarea: estado con forma y color (nunca solo color) y la salida "Hacerlo más tarde"
-const cabTarea = (nivel, cuando, saltar = true) => `
+// Cabecera de una tarea: estado con forma y color (nunca solo color). "Más tarde" va abajo, en la base.
+const cabTarea = (nivel, cuando) => `
   <div class="tarea-cab">
     <span class="tarea-estado"><span class="tag ${nivel}">${mayus(NIVEL_TEXTO[nivel])}</span>${cuando
       ? `<span class="tarea-cuando">· ${esc(cuando)}</span>` : ""}</span>
-    ${saltar ? `<button class="btn-link" data-accion="saltar">Hacerlo más tarde</button>` : ""}
   </div>`;
 const botonPrincipal = (atributos, texto) =>
   `<button class="btn btn-principal" ${atributos}><span>${texto}</span>${ICONO.flecha}</button>`;
+// Bajo el botón principal: las otras salidas, como botones con borde y al alcance del pulgar
+const botonesBase = (...botones) => `<div class="base-botones">${botones.filter(Boolean).join("")}</div>`;
+const botonMasTarde = `<button class="btn btn-borde" data-accion="saltar">${ICONO.tarde}Más tarde</button>`;
 
 const Vistas = {
   // ---------------------------------------------------------------- comunes
@@ -276,31 +283,55 @@ const Vistas = {
         <p class="rec-texto">Sácalo de la góndola y anota cuántas se botaron.</p>
         <p class="rec-gana">Un producto vencido no se puede vender. Anota también cuántas se donaron, si fue el caso.</p>
         ${botonPrincipal('data-accion="retirar"', "Listo, lo retiré")}
-        <div class="base-fila"><button class="btn-link" data-accion="ya-no-quedaban">Ya no quedaba ninguno</button></div>
+        ${botonesBase(`<button class="btn btn-borde" data-accion="ya-no-quedaban">Ya no quedaban</button>`, botonMasTarde)}
       </div>
     </article>`,
 
   // opciones: acciones aún sin decidir (la primera es la recomendada); descartadas: cuántas ya se descartaron.
-  // Arriba, lo que pasa (la cifra grande); el detalle, en "Ver por qué"; abajo, la base negra con la decisión.
+  // Arriba, lo que pasa (la cifra grande) y tres fichas a la vista: Por qué, Comparar y Contar.
+  // Abajo, la base negra con la decisión: Sí (principal), No y Más tarde.
+  // Las fichas Por qué y Comparar son desplegables; lo que muestran va debajo de la fila de fichas (app.css).
   tareaDecidir: (l, opciones, descartadas) => {
     const [rec, ...otras] = opciones;
     const conBarra = rec && ["descuento", "pack"].includes(rec.tipo) ? rec : null;
+    const ficha = (clase, icono, texto) => `<details class="ficha-det ${clase}" name="tarea-mas">
+      <summary class="ficha">${icono}${texto}</summary></details>`;
     return `
     <article class="tarea ${l.nivel}" data-lote="${esc(l.lote_id)}">
       <div class="tarea-info">
         ${cabTarea(l.nivel, l.vence_en)}
         <h3 class="tarea-titulo">${esc(l.nombre)}</h3>
         ${Vistas.cifrasLote(unidadesLote(l, conBarra))}
-        <details class="por-que"><summary>Ver por qué</summary>
+        <div class="fichas">
+          ${ficha("det-porque", ICONO.porque, "Por qué")}
+          ${otras.length ? ficha("det-comparar", ICONO.comparar, `Comparar (${opciones.length})`) : ""}
+          <button class="ficha ficha-contar" data-accion="contar">${ICONO.contar}Contar</button>
+        </div>
+        <div class="panel panel-porque">
           <p class="exp">${esc(l.explicacion)} Vence el ${esc(fechaLarga(l.fecha_vencimiento))}.</p>
-          ${Vistas.barraLote(l, conBarra, `<button class="btn-link" data-accion="contar">¿Quedan menos? Cuéntalas</button>`)}
-          <div class="js-conteo"></div>
-        </details>
+          ${Vistas.barraLote(l, conBarra)}
+        </div>
+        ${otras.length ? `<div class="panel panel-comparar">
+          <p class="panel-titulo">Las ${opciones.length} opciones para ${esc(l.nombre)}</p>
+          <ul class="opciones">${opciones.map((x, i) => Vistas.opcionComparar(x, i === 0)).join("")}</ul>
+        </div>` : ""}
+        <div class="js-conteo"></div>
       </div>
       ${rec ? Vistas.recomendacion(rec, otras, l, descartadas) : Vistas.sinAccion()}
     </article>`;
   },
-  // La decisión: base negra con una sola acción principal. Las otras opciones quedan plegadas al lado del "No".
+  // Una opción en "Comparar": la recomendada solo se señala (se aprueba abajo); las otras se pueden elegir aquí.
+  opcionComparar: (a, recomendada) => {
+    const cifra = !a.merma_evitada ? ""
+      : a.ganancia_neta > 0 ? `<small>Te quedan ${clp(a.ganancia_neta)} más en caja · evita botar unas ${a.unidades_rescatadas.toFixed(0)}</small>`
+      : `<small>Evita botar unas ${a.unidades_rescatadas.toFixed(0)}</small>`;
+    return `<li class="opcion ${recomendada ? "es-rec" : "acc"}" ${recomendada ? "" : `data-tipo="${esc(a.tipo)}"`}>
+      <span class="op-texto"><span class="t">${ACCION_TEXTO[a.tipo] || esc(a.tipo)}</span>${esc(a.detalle)}${cifra}</span>
+      ${recomendada ? `<span class="op-rec">Recomendada</span>`
+        : `<button class="btn btn-sec btn-chico" data-decision="aprobada">Elegir esta</button>`}
+    </li>`;
+  },
+  // La decisión: base negra con una sola acción principal; debajo, "No" y "Más tarde" como botones con borde.
   recomendacion: (a, otras = [], l = null, descartadas = 0) => {
     const si = { descuento:"Sí, aplicar el descuento", pack:"Sí, armar el pack", aviso:"Sí, preparar el aviso" };
     const gana = !a.merma_evitada ? ""
@@ -313,11 +344,8 @@ const Vistas = {
       <p class="rec-texto">${esc(a.detalle)}</p>
       ${gana}
       ${botonPrincipal('data-decision="aprobada"', si[a.tipo] || "Sí")}
-      <div class="base-fila">
-        <button class="btn-link" data-decision="descartada">${otras.length ? "No, ver otra opción" : "No, dejarlo así"}</button>
-        ${otras.length ? `<details class="otras"><summary>Ver otras opciones (${otras.length})</summary>
-          <div class="otras-lista">${otras.map(x => Vistas.accion(x, l)).join("")}</div></details>` : ""}
-      </div>
+      ${botonesBase(`<button class="btn btn-borde" data-decision="descartada">${ICONO.no}${otras.length ? "No, otra opción" : "No, dejarlo así"}</button>`,
+                    botonMasTarde)}
     </div>`;
   },
   sinAccion: () => `
@@ -326,6 +354,7 @@ const Vistas = {
       <p class="rec-titulo">Qué hacer</p>
       <p class="rec-texto">Ponlo adelante en la góndola para que se venda primero.</p>
       ${botonPrincipal('data-accion="revisado"', "Listo")}
+      ${botonesBase(botonMasTarde)}
     </div>`,
 
   // Después de aprobar: los pasos concretos que siguen. p: piezas (cartel, whatsapp)
@@ -365,7 +394,7 @@ const Vistas = {
           <button class="btn" data-accion="retomar">Retomarlas ahora</button></div>` : ""}
         <p class="pasos-titulo">¿Qué sigue?</p>
         <ul class="pasos-tarea sigue">
-          <li>Cuando llegue mercadería, regístrala en <a href="#cargar">Llegó mercadería</a>.</li>
+          <li>Cuando llegue mercadería, regístrala en <a href="#cargar">Recibir</a>.</li>
           <li>Mañana vuelve a esta pantalla: AlTiro te tendrá las tareas del día.</li>
           <li>Para ver cuánto has dejado de botar, mira <a href="#resultados">Resultados</a>.</li>
         </ul>
@@ -625,7 +654,7 @@ const Vistas = {
     (hayBusqueda && !lista.length ? `<small>Sin coincidencias. Puedes agregarlo abajo.</small>` : ""),
   productoElegido: (p, viaTexto) => `<span class="sel-nombre"><b>${esc(p.nombre)}</b><br>
       <small>${esc(p.categoria)} · ${esc(viaTexto)}</small></span>
-    <button type="button" class="btn-link" data-accion="cambiar-producto">Cambiar</button>`,
+    <button type="button" class="btn btn-sec btn-chico" data-accion="cambiar-producto">Cambiar</button>`,
   codigoDesconocido: (codigo, sugerencia) => `El código <b>${esc(codigo)}</b> no está en tu lista.` +
     (sugerencia ? ` Según ${esc(sugerencia.fuente)} es «${esc(sugerencia.nombre)}».` : "") + " Revisa el nombre y agrégalo:",
 };
