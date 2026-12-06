@@ -3,7 +3,10 @@
    Idea: tinta sobre papel. Arriba, lo que pasa; abajo, en una base negra pegada a la navegación, lo que decides. */
 
 /* ================================================== encabezado y navegación */
-header { max-width:960px; margin:auto; padding:0 20px; min-height:56px; display:flex; align-items:center; }
+/* todo usa el ancho de la pantalla; --lado es el margen del texto (crece en pantallas anchas, hasta dejar 1120 px
+   de contenido). Se usa en elementos que ocupan todo el ancho, para que el % sea el de la pantalla. */
+:root { --lado:max(20px, calc(50% - 560px)); }
+header { padding:0 var(--lado); min-height:56px; display:flex; align-items:center; }
 h1 { flex:1; display:flex; align-items:baseline; gap:10px; }
 h1 small { margin-left:auto; font-size:12.5px; font-weight:400; letter-spacing:0; color:var(--muted); }
 
@@ -19,7 +22,11 @@ nav .ic svg { display:block; }
 nav a:hover, nav a.activa { color:#fff; }
 nav a.activa .ic { background:var(--bg); color:var(--ink); }
 nav a:focus-visible { outline-color:#fff; outline-offset:-2px; }
-main { padding:0 12px calc(var(--nav-alto) + 28px); }
+main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
+:is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo) > * { margin-left:calc(var(--lado) - 8px);
+                                                                       margin-right:calc(var(--lado) - 8px); }
+/* la tarea y la base de "Llegó mercadería" van de borde a borde */
+#vista-hoy > #guia, #vista-cargar > .barra-accion { margin-left:0; margin-right:0; }
 
 /* ================================================== Hoy: avance de la guía */
 .guia-resumen { padding:6px 8px 0; }
@@ -29,7 +36,7 @@ main { padding:0 12px calc(var(--nav-alto) + 28px); }
 .avance-continuo { height:4px; border-radius:2px; background:#dad6cc; overflow:hidden; }
 .avance-continuo i { display:block; height:100%; background:var(--ink); }
 .avance-texto { margin:0; min-height:36px; display:flex; align-items:center; font-size:13.5px; color:var(--muted); }
-#guia > .ok, #guia > .info, #guia > .error { margin:4px 8px 6px; }
+#guia > .ok, #guia > .info, #guia > .error { margin:4px var(--lado) 6px; }
 
 /* ================================================== Hoy: la tarea (una a la vez) */
 /* En celular la tarea ocupa la pantalla: arriba lo que pasa, abajo la base negra con la decisión */
@@ -38,10 +45,11 @@ main { padding:0 12px calc(var(--nav-alto) + 28px); }
 :root { --franja:0px; }
 body:has(> .franja-prueba) { --franja:48px; }
 @media (min-width: 600px) { body:has(> .franja-prueba) { --franja:40px; } }
-.tarea { display:flex; flex-direction:column; padding:6px 8px 0;
+@media (min-width: 800px) { body:has(> .franja-prueba) { --franja:28px; } }
+.tarea { display:flex; flex-direction:column; padding:6px 0 0;
          min-height:calc(100vh - var(--nav-alto) - var(--franja) - 100px);
          min-height:calc(100svh - var(--nav-alto) - var(--franja) - 100px); }
-.tarea-info { margin-bottom:28px; }
+.tarea-info { margin-bottom:28px; padding:0 var(--lado); }
 .tarea-cab { display:flex; align-items:center; gap:0 12px; flex-wrap:wrap; min-height:36px; }
 .tarea-estado { display:inline-flex; align-items:center; flex-wrap:wrap; gap:0 6px; font-size:15px; }
 .tarea-cuando { color:var(--texto2); }
@@ -92,9 +100,21 @@ body:has(> .franja-prueba) { --franja:48px; }
 .op-texto small { display:block; margin-top:3px; font-size:13px; }
 .op-rec { font-size:13px; font-weight:600; color:var(--muted); }
 
-/* la base negra: la decisión, pegada a la navegación (en celular) */
-.base { background:var(--ink); color:#fff; border-radius:24px 24px 0 0; margin:auto -20px 0; padding:22px 20px 14px;
+/* la base negra: la decisión, de borde a borde y pegada a la navegación */
+.base { background:var(--ink); color:#fff; border-radius:24px 24px 0 0; margin:auto 0 0; padding:22px var(--lado) 14px;
         position:sticky; bottom:var(--nav-alto); z-index:5; }
+/* el alto de la franja del modo demo cambia con el ancho: si la base no llega justo a la navegación, su borde
+   inferior negro se alarga y tapa la diferencia */
+.tarea > .base { box-shadow:0 24px 0 var(--ink); }
+/* pantallas anchas: el texto a la izquierda y los botones a la derecha, para que la base sea baja */
+@media (min-width: 760px) {
+  .base, .base.acc.recomendada { display:grid; grid-template-columns:minmax(0, 1fr) minmax(300px, 400px); gap:0 48px;
+                                  align-items:center; }
+  .base > .js-salida { grid-column:1 / -1; }
+  .base > .base-acciones { grid-column:2; }
+  .base-acciones > .btn-principal:first-child { margin-top:0; }
+  .barra-accion .falta { text-align:left; }
+}
 .base :focus-visible { outline-color:#fff; }
 .base .rec-titulo { margin:0; font-size:13.5px; font-weight:600; color:#a9a9a9; }
 .base .rec-texto { margin:8px 0 0; font-size:21px; line-height:1.26; font-weight:700; letter-spacing:-.02em; }
@@ -143,7 +163,7 @@ body:has(> .franja-prueba) { --franja:48px; }
 .fin-saltadas p { margin:0; }
 
 /* ================================================== Hoy: al bajar */
-.hoy-abajo { margin-top:24px; }
+.hoy-abajo { margin-top:40px; }
 .estado-tienda { padding:18px 16px; }
 .et-frase { margin:0; font-size:15.5px; line-height:1.45; color:var(--texto2); }
 .et-frase b { color:var(--ink); }
@@ -176,7 +196,7 @@ body:has(> .franja-prueba) { --franja:48px; }
 .acc-texto { flex:1 1 240px; }
 .acc-texto small { display:block; margin-top:2px; }
 .acc.decidida { opacity:.75; }
-.acc.recomendada { display:block; border-top:0; padding:22px 20px 14px; font-size:16px; }   /* la base de la guía */
+.acc.recomendada { display:block; border-top:0; padding:22px var(--lado) 14px; font-size:16px; }   /* la base de la guía */
 .acc .t, .opcion .t { font-weight:700; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin-right:8px; }
 .decidido { display:inline-flex; align-items:center; gap:6px; font-size:14px; color:var(--muted); }
 .botones { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
@@ -248,12 +268,15 @@ body:has(> .franja-prueba) { --franja:48px; }
 .con-unidad input { flex:1; min-width:0; min-height:56px; font-size:20px; }
 .con-unidad span { color:var(--muted); font-size:14px; }
 
-/* base de Cargar: qué falta y "Crear lote". Hasta tablet, siempre abajo, pegada a la navegación */
-.barra-accion { display:grid; gap:10px; margin:20px -12px 0; padding:16px 20px 12px; }
-@media (max-width: 799px) {
-  #vista-cargar { display:flex; flex-direction:column; min-height:calc(100svh - var(--nav-alto) - 56px); }
-  #vista-cargar > .pasos { margin-bottom:20px; }
-  #vista-cargar > .barra-accion { margin-top:auto; }
+/* base de Cargar: qué falta y "Crear lote", siempre abajo, pegada a la navegación */
+.barra-accion { display:grid; gap:10px; margin:20px 0 0; padding:16px var(--lado) 12px; }
+#vista-cargar { display:flex; flex-direction:column; min-height:calc(100svh - var(--nav-alto) - 56px); }
+#vista-cargar > .pasos { margin-bottom:20px; }
+#vista-cargar > .barra-accion { margin-top:auto; }
+/* pantallas anchas: los tres pasos lado a lado */
+@media (min-width: 1024px) {
+  .pasos { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:28px; padding:6px 20px; }
+  .paso + .paso { border-top:0; border-left:1px solid var(--line-suave); padding-left:28px; }
 }
 .falta { font-size:13.5px; line-height:1.4; color:#cfcfcf; text-align:center; }
 .falta .error { text-align:left; }
@@ -375,32 +398,21 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
          padding:7px 11px; border-radius:10px; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.18); }
 
 /* ================================================== pantallas más anchas */
-/* hasta 799 px (celular y tablet angosta): una columna a todo el ancho, con la base negra de borde a borde y
-   pegada a la navegación. Desde 800 px: dos columnas, lo que pasa a la izquierda y lo que decides a la derecha,
-   y la navegación como barra flotante al centro. */
+/* pantallas anchas: la cifra grande a la derecha del nombre, para usar el ancho */
+@media (min-width: 1024px) {
+  .tarea-info:has(> .cifras) { display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:56px; }
+  .tarea-info:has(> .cifras) > * { grid-column:1; }
+  .tarea-info > .cifras { grid-column:2; grid-row:1 / span 3; margin:0; align-self:center; }
+  .tarea-info > .panel, .tarea-info > .js-conteo { grid-column:1 / -1; }
+  .tarea-info > .panel { max-width:760px; }
+  .cifras .cifra b { font-size:64px; }
+}
+/* pantallas anchas: el estado de la tienda y la semana, lado a lado */
 @media (min-width: 800px) {
-  :root { --nav-alto:88px; }
-  nav { left:50%; right:auto; bottom:14px; width:520px; transform:translateX(-50%); border-radius:22px; padding:8px; }
-  header { padding:0 24px; }
-  main { padding:0 24px calc(var(--nav-alto) + 32px); }
-  .guia-resumen { padding:6px 0 0; }
-  .tarea { min-height:0; padding:14px 0 0; }
-  .tarea:not(.fin) { display:grid; grid-template-columns:minmax(0, 1fr) clamp(320px, 36vw, 420px); gap:40px; align-items:start; }
-  .tarea-info { margin:0; }
-  .base { border-radius:24px; }
-  .tarea > .base { margin:0; position:sticky; top:16px; bottom:auto; }
   .hoy-abajo { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; align-items:start; }
   .hoy-abajo > .plegables, .hoy-abajo > .nota { grid-column:1 / -1; }
   .hoy-abajo .card { margin:0; }
-  /* Llegó mercadería: los pasos a la izquierda; qué falta y "Crear lote" a la derecha, a la vista */
-  #vista-cargar { display:grid; grid-template-columns:minmax(0, 1fr) clamp(300px, 34vw, 400px); column-gap:40px; align-items:start; }
-  #vista-cargar > h2 { grid-column:1 / -1; }
-  #vista-cargar > .pasos { grid-column:1; grid-row:2; margin:0; }
-  #vista-cargar > .barra-accion { grid-column:2; grid-row:2; margin:0; position:sticky; top:16px; bottom:auto; }
-  #vista-cargar > #resultadoCarga { grid-column:1; }
 }
-/* pantallas grandes: más ancho útil */
-@media (min-width: 1200px) { header, main { max-width:1140px; } }
 /* pantallas bajas: la base se achica; si no cabe, deja de estar fija (si no, taparía la cifra de la tarea) */
 @media (max-width: 799px) and (max-height: 700px) {
   .base, .acc.recomendada { padding-top:16px; }
@@ -411,12 +423,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
    (en "Llegó mercadería" la base es baja y sigue fija) */
 @media (max-width: 799px) and (max-height: 899px) { .tarea > .base { position:static; } }
-/* el alto de la franja del modo demo cambia con el ancho: si la base no llega justo a la navegación, su borde
-   inferior negro se alarga y tapa la diferencia */
-@media (max-width: 799px) {
-  .tarea > .base { box-shadow:0 24px 0 var(--ink); }
-  .hoy-abajo { margin-top:40px; }
-}
+@media (min-width: 800px) and (max-height: 620px) { .tarea > .base { position:static; } }
 /* celular: un poco menos de aire para que la tarea y su decisión quepan en la pantalla */
 @media (max-width: 640px) {
   .avance-texto { min-height:32px; }

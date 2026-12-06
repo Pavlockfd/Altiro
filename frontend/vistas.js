@@ -279,11 +279,15 @@ const Vistas = {
       </div>
       <div class="base">
         <div class="js-salida"></div>
-        <p class="rec-titulo">Qué hacer</p>
-        <p class="rec-texto">Sácalo de la góndola y anota cuántas se botaron.</p>
-        <p class="rec-gana">Un producto vencido no se puede vender. Anota también cuántas se donaron, si fue el caso.</p>
-        ${botonPrincipal('data-accion="retirar"', "Listo, lo retiré")}
-        ${botonesBase(`<button class="btn btn-borde" data-accion="ya-no-quedaban">Ya no quedaban</button>`, botonMasTarde)}
+        <div class="base-texto">
+          <p class="rec-titulo">Qué hacer</p>
+          <p class="rec-texto">Sácalo de la góndola y anota cuántas se botaron.</p>
+          <p class="rec-gana">Un producto vencido no se puede vender. Anota también cuántas se donaron, si fue el caso.</p>
+        </div>
+        <div class="base-acciones">
+          ${botonPrincipal('data-accion="retirar"', "Listo, lo retiré")}
+          ${botonesBase(`<button class="btn btn-borde" data-accion="ya-no-quedaban">Ya no quedaban</button>`, botonMasTarde)}
+        </div>
       </div>
     </article>`,
 
@@ -340,21 +344,29 @@ const Vistas = {
     return `
     <div class="base acc recomendada" data-tipo="${esc(a.tipo)}">
       <div class="js-salida"></div>
-      <p class="rec-titulo">${descartadas ? "Descartaste la opción anterior. Te recomiendo esta otra" : "Te recomiendo"}</p>
-      <p class="rec-texto">${esc(a.detalle)}</p>
-      ${gana}
-      ${botonPrincipal('data-decision="aprobada"', si[a.tipo] || "Sí")}
-      ${botonesBase(`<button class="btn btn-borde" data-decision="descartada">${ICONO.no}${otras.length ? "No, otra opción" : "No, dejarlo así"}</button>`,
-                    botonMasTarde)}
+      <div class="base-texto">
+        <p class="rec-titulo">${descartadas ? "Descartaste la opción anterior. Te recomiendo esta otra" : "Te recomiendo"}</p>
+        <p class="rec-texto">${esc(a.detalle)}</p>
+        ${gana}
+      </div>
+      <div class="base-acciones">
+        ${botonPrincipal('data-decision="aprobada"', si[a.tipo] || "Sí")}
+        ${botonesBase(`<button class="btn btn-borde" data-decision="descartada">${ICONO.no}${otras.length ? "No, otra opción" : "No, dejarlo así"}</button>`,
+                      botonMasTarde)}
+      </div>
     </div>`;
   },
   sinAccion: () => `
     <div class="base">
       <div class="js-salida"></div>
-      <p class="rec-titulo">Qué hacer</p>
-      <p class="rec-texto">Ponlo adelante en la góndola para que se venda primero.</p>
-      ${botonPrincipal('data-accion="revisado"', "Listo")}
-      ${botonesBase(botonMasTarde)}
+      <div class="base-texto">
+        <p class="rec-titulo">Qué hacer</p>
+        <p class="rec-texto">Ponlo adelante en la góndola para que se venda primero.</p>
+      </div>
+      <div class="base-acciones">
+        ${botonPrincipal('data-accion="revisado"', "Listo")}
+        ${botonesBase(botonMasTarde)}
+      </div>
     </div>`,
 
   // Después de aprobar: los pasos concretos que siguen. p: piezas (cartel, whatsapp)
@@ -379,7 +391,8 @@ const Vistas = {
         <ol class="pasos-tarea">${pasos.map(x => `<li>${x}</li>`).join("")}</ol>
       </div>
       <div class="base">
-        ${botonPrincipal('data-accion="siguiente-tarea"', "Listo, siguiente tarea")}
+        <div class="base-texto"><p class="rec-titulo">Cuando termines</p></div>
+        <div class="base-acciones">${botonPrincipal('data-accion="siguiente-tarea"', "Listo, siguiente tarea")}</div>
       </div>
     </article>`;
   },
