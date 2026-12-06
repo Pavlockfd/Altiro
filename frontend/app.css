@@ -20,7 +20,7 @@ nav a { min-height:56px; color:#bdbdbd; text-decoration:none; display:flex; flex
 nav .ic { width:56px; height:30px; border-radius:15px; display:grid; place-items:center; }
 nav .ic svg { display:block; }
 nav a:hover, nav a.activa { color:#fff; }
-nav a.activa .ic { background:var(--bg); color:var(--ink); }
+nav a.activa .ic { background:#fff; color:var(--ink); }   /* blanco, como el botón principal de la base */
 nav a:focus-visible { outline-color:#fff; outline-offset:-2px; }
 main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 :is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo) > * { margin-left:calc(var(--lado) - 8px);
