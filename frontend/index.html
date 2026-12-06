@@ -50,7 +50,7 @@
       <!-- Estado de la tienda de un vistazo: cuántos lotes están bien y cuántos necesitan algo -->
       <div id="estado"></div>
 
-      <!-- Lo que vence en los próximos 7 días (gráfico; tocar un día muestra los productos) -->
+      <!-- Lo que vence en los próximos 7 días (calendario; tocar un día muestra los productos) -->
       <div id="semana"></div>
 
       <div class="card plegables">
@@ -66,15 +66,14 @@
 
         <details class="inventario" id="inventario">
           <summary id="inventarioTitulo">Todo lo que tienes en la tienda</summary>
-          <p class="leido">Stock estimado con la venta de cada día. Si cuentas un lote, ese número manda desde hoy.</p>
+          <p class="leido">Estimado con lo que vendes cada día. Si cuentas un lote, manda lo contado.</p>
           <div class="tabla-scroll"><table class="tabla">
             <thead><tr><th>Producto</th><th>Quedan</th><th>Estado</th><th></th></tr></thead>
             <tbody id="inventarioTabla"></tbody></table></div>
         </details>
       </div>
 
-      <p class="leido nota">AlTiro sugiere y tú decides: nada cambia de precio ni se envía sin tu aprobación. Los precios
-        solo bajan, nunca bajo el costo. Los avisos van solo a clientes que aceptaron recibirlos.</p>
+      <p class="leido nota">Nada cambia sin tu aprobación · nunca bajo el costo · avisos solo a quien los aceptó</p>
     </div>
   </section>
 

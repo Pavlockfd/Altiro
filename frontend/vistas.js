@@ -109,25 +109,22 @@ const Vistas = {
       </div>
     </div>`,
 
-  // Barra de un lote: qué pasa con sus unidades sin hacer nada y con la recomendación (misma escala).
+  // Las unidades del lote como cuadritos, uno por unidad (en lotes grandes, uno cada 2, 5, 10…): las que se venden
+  // solas, las que salvas con la recomendación y las que igual se botarían. La clave lleva las cifras.
   // extra: HTML a la derecha del título (ej. el botón para contar).
   barraLote: (l, a, extra = "") => {
     const { total, vende, salva } = unidadesLote(l, a);
-    const fila = (titulo, partes) => `<span class="bl-titulo">${titulo}</span>
-      <div class="seg-bar" role="img" aria-label="${esc(titulo)}: ${partes.filter(p => p.n).map(p => `${p.n} ${p.texto}`).join(", ")}">
-        ${partes.filter(p => p.n > 0).map(p => `<span class="seg ${p.clase}" style="flex-grow:${p.n}" tabindex="0"
-          data-tip="${p.n} ${esc(p.texto)}">${p.n / total >= 0.1 ? p.n : ""}</span>`).join("")}</div>`;
-    const sinNada = fila("Si no haces nada", [
-      { n:vende, clase:"seg-vende", texto:"se venden solas" }, { n:total - vende, clase:"seg-bota", texto:"se botarían" }]);
-    const conAccion = salva ? fila("Con la recomendación", [
-      { n:vende, clase:"seg-vende", texto:"se venden solas" }, { n:salva, clase:"seg-salva", texto:"las salvas" },
-      { n:total - vende - salva, clase:"seg-bota", texto:"igual se botarían" }]) : "";
+    const bota = total - vende - salva;
+    const cada = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(k => total / k <= 60) || Math.ceil(total / 60);
+    const cuantos = v => (v > 0 ? Math.max(1, Math.round(v / cada)) : 0);
+    const partes = [[vende, "seg-vende", "se venden solas"], [salva, "seg-salva", "las salvas"],
+                    [bota, "seg-bota", salva ? "igual se botarían" : "se botarían"]].filter(p => p[0] > 0);
     return `<figure class="barra-lote">
-      <figcaption class="bl-cab"><b>Tus ${total} unidades</b>${extra}</figcaption>
-      <div class="bl-filas">${sinNada}${conAccion}</div>
-      <div class="leyenda"><span><i class="sw seg-vende"></i>Se venden solas</span>
-        ${salva ? `<span><i class="sw seg-salva"></i>Las salvas</span>` : ""}
-        <span><i class="sw seg-bota"></i>Se botarían</span></div></figure>`;
+      <figcaption class="bl-cab"><b>Tus ${total} unidades${salva ? ", con la recomendación" : ""}</b>${extra}</figcaption>
+      <div class="cuadritos" role="img" aria-label="Tus ${total} unidades${salva ? ", con la recomendación" : ""}: ${partes.map(p => `${p[0]} ${p[2]}`).join(", ")}">
+        ${partes.map(p => `<i class="cu ${p[1]}"></i>`.repeat(cuantos(p[0]))).join("")}</div>
+      <div class="leyenda">${partes.map(p => `<span><i class="sw ${p[1]}"></i><b>${p[0]}</b> ${p[2]}</span>`).join("")}</div>
+      ${cada > 1 ? `<p class="cu-nota">Cada cuadrito son ${cada} unidades.</p>` : ""}</figure>`;
   },
 
   // Estado de la tienda: cuántos lotes hay en cada situación (cifra, forma y texto; nunca solo color).
@@ -138,10 +135,8 @@ const Vistas = {
     const nombre = { vencido:["para retirar", "para retirar"], rojo:["urgente", "urgentes"],
                      amarillo:["atención", "atención"], verde:["bien", "bien"] };
     const partes = ["vencido", "rojo", "amarillo", "verde"].filter(k => c[k]);
-    const atender = c.vencido + c.rojo + c.amarillo;
     return `<section class="card estado-tienda" aria-label="Estado de tu tienda">
-      <p class="et-frase">AlTiro vigila <b>${pl(total, "lote", "lotes")}</b> de tu tienda.
-        ${atender ? `<b>${c.verde}</b> están bien y <b>${atender}</b> necesitan algo hoy.` : "Todos están bien."}</p>
+      <h3 class="et-titulo">Tu tienda <span>· ${pl(total, "lote", "lotes")}</span></h3>
       <div class="et-barra" aria-hidden="true">${partes.map(k => `<i class="et-${k}" style="flex-grow:${c[k]}"></i>`).join("")}</div>
       <ul class="et-cuentas">${partes.map(k => {
         const texto = nombre[k][c[k] === 1 ? 0 : 1];
@@ -181,13 +176,20 @@ const Vistas = {
       ${nota ? `<p class="med-nota"><i class="sw estimado"></i><span>${esc(nota)}</span></p>` : ""}</div>`;
   },
 
-  // HOY: lo que vence en los próximos 7 días (tocar un día muestra qué productos son)
+  // HOY: lo que vence en los próximos 7 días, como un calendario de bolsillo. Cada día es un botón que muestra
+  // qué productos son. Unidades en rojo relleno = ese día vence algo urgente (lo dice la clave y cada botón).
   semana: dias => `<section class="card semana">
       <h3>Lo que vence esta semana</h3>
-      <p class="leido">Unidades por día. Toca un día para ver qué productos son.</p>
-      ${Vistas.columnas(dias, { formato: v => `${v} u.`, corto: v => v })}
-      <div class="leyenda"><span><i class="sw sw-urgente"></i>Ese día vence algo urgente</span>
-        <span><i class="sw sw-calma"></i>Sin urgencias</span></div>
+      <p class="leido semana-clave">Toca un día para ver qué vence · <span><i class="sw sw-urgente"></i>con algo urgente</span></p>
+      <div class="dias">${dias.map((x, i) => {
+        const f = new Date(x.id + "T12:00");
+        const sem = i === 0 ? "hoy" : f.toLocaleDateString("es-CL", { weekday:"short" }).replace(".", "");
+        return `<button type="button" class="col dia${i === 0 ? " es-hoy" : ""}${x.destacada ? " destacada" : ""}"
+            data-accion="ver-dia" data-id="${esc(x.id)}" data-tip="${esc(x.tip)}"
+            aria-label="${esc(fechaLarga(x.id))}: ${x.valor ? `${x.valor} unidades${x.destacada ? ", algo urgente" : ""}` : "no vence nada"}">
+          <span class="dia-sem">${esc(sem)}</span><span class="dia-num">${f.getDate()}</span>
+          <span class="dia-u${x.valor ? "" : " cero"}">${x.valor || "–"}</span></button>`;
+      }).join("")}</div>
       <div class="js-dia-detalle" aria-live="polite"></div>
     </section>`,
   detalleDia: (titulo, lotes) => lotes.length ? `<div class="dia-detalle"><b>${esc(titulo)}</b>

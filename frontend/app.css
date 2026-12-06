@@ -85,6 +85,12 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 @supports not selector(:has(*)) { .panel { display:block; } }
 .panel .exp { margin:0; font-size:15.5px; line-height:1.5; }
 .panel .barra-lote { margin-top:18px; }
+/* las unidades como cuadritos: uno por unidad (o uno cada tantas en lotes grandes) */
+.cuadritos { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
+.cu { width:18px; height:18px; flex:none; border-radius:4px; }
+.barra-lote .leyenda { font-size:13.5px; }
+.barra-lote .leyenda b { color:var(--ink); font-weight:800; }
+.cu-nota { margin:8px 0 0; font-size:12.5px; color:var(--muted); }
 .panel-titulo { margin:0 0 2px; font-size:14.5px; font-weight:700; }
 .opciones { list-style:none; margin:0; padding:0; }
 .panel .opcion { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px 12px; align-items:center;
@@ -161,11 +167,11 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 /* ================================================== Hoy: al bajar */
 .hoy-abajo { margin-top:24px; }
 .estado-tienda { padding:18px 16px; }
-.et-frase { margin:0; font-size:15.5px; line-height:1.45; color:var(--texto2); }
-.et-frase b { color:var(--ink); }
+.et-titulo { margin:0; }
+.et-titulo span { font-size:15px; font-weight:600; letter-spacing:0; color:var(--muted); }
 /* cada cuenta en una línea: la cifra y, a su lado, la forma y la palabra */
 /* la tienda entera en una barra: cada parte, del largo de sus lotes (las cifras de abajo dicen cuántos) */
-.et-barra { display:flex; gap:2px; height:10px; margin-top:14px; }
+.et-barra { display:flex; gap:2px; height:10px; margin-top:12px; }
 .et-barra i { min-width:4px; border-radius:2px; }
 .et-barra i:first-child { border-radius:5px 2px 2px 5px; } .et-barra i:last-child { border-radius:2px 5px 5px 2px; }
 .et-vencido { background:var(--ink); } .et-rojo { background:var(--rojo-fondo); }
@@ -179,6 +185,23 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .semana { padding:18px 16px 16px; }
 .semana h3 { margin:0; }
 .semana > .leido { margin:4px 0 14px; font-size:13.5px; }
+/* la semana como calendario de bolsillo: 7 días que se tocan (día, fecha y unidades que vencen) */
+.semana-clave { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; }
+.semana-clave span { display:inline-flex; align-items:center; gap:5px; }
+.dias { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
+.semana .col.dia { height:auto; min-height:88px; justify-content:center; gap:3px; padding:8px 0 10px; border-radius:14px;
+                   background:var(--fondo-suave); }
+.semana .col.dia:hover { background:var(--line-suave); }
+.semana .col.dia.elegida { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.dia-sem { font-size:12px; font-weight:600; color:var(--muted); }
+.dia-num { font-size:20px; line-height:1.1; font-weight:800; letter-spacing:-.02em; }
+.dia-u { min-width:30px; padding:1px 5px; border-radius:9px; font-size:12.5px; line-height:16px; font-weight:700;
+         text-align:center; box-shadow:inset 0 0 0 1.5px var(--s-calma); }
+.dia-u.cero { box-shadow:none; color:var(--muted); font-weight:500; }
+.semana .col.dia.destacada .dia-u { background:var(--s-bota); color:#fff; box-shadow:none; }
+.semana .col.dia.es-hoy { background:var(--ink); color:#fff; }
+.semana .col.dia.es-hoy .dia-sem { color:#cfcfcf; }
+.semana .col.dia.es-hoy .dia-u:not(.cero) { box-shadow:inset 0 0 0 1.5px #8c8c8c; }
 
 /* grupo blanco con desplegables en filas */
 .plegables { padding:0 16px; }
@@ -187,7 +210,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
                                  text-decoration:none; }
 .plegables > details[open] { padding-bottom:16px; }
 .plegables h2 { font-size:18px; letter-spacing:-.015em; margin:12px 0 4px; }
-.nota { margin:16px 8px 0; font-size:13px; }
+.nota { margin:16px 8px 0; font-size:12.5px; text-align:center; }
 
 /* lista de lotes (dentro de "Ver todas las tareas") */
 .lote { padding:16px 0; border-top:1px solid var(--line-suave); }
