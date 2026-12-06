@@ -57,6 +57,19 @@ const botonPrincipal = (atributos, texto) =>
 // Bajo el botón principal: las otras salidas, como botones con borde y al alcance del pulgar
 const botonesBase = (...botones) => `<div class="base-botones">${botones.filter(Boolean).join("")}</div>`;
 const botonMasTarde = `<button class="btn btn-borde" data-accion="saltar">${ICONO.tarde}Más tarde</button>`;
+// El precio nuevo como fleje de góndola (descuento o pack): grande, con el % menos y el precio de antes tachado.
+// a: la acción, con precio_sugerido, precio_referencia y descuento. Sin esos precios no hay fleje.
+const fleje = a => {
+  if (!["descuento", "pack"].includes(a.tipo) || !a.precio_sugerido || !a.precio_referencia) return "";
+  const pack = a.tipo === "pack";
+  return `<div class="fleje">
+    <span class="fl-etq">${pack ? `Pack${a.producto_oferta ? `: ${esc(a.producto_oferta)}` : ""}` : "Solo a estas unidades"}</span>
+    <b class="fl-precio">${clp(a.precio_sugerido)}</b>
+    ${a.descuento ? `<span class="fl-dcto">−${Math.round(a.descuento * 100)}%</span>` : ""}
+    <span class="fl-antes">${pack ? "separados" : "antes"} <s>${clp(a.precio_referencia)}</s></span>
+  </div>`;
+};
+const QUE_HACER = { descuento:"bajar el precio", pack:"armar un pack" };
 
 const Vistas = {
   // ---------------------------------------------------------------- comunes
@@ -341,12 +354,17 @@ const Vistas = {
     const gana = !a.merma_evitada ? ""
       : a.ganancia_neta > 0 ? `<p class="rec-gana">Te quedan <b>${clp(a.ganancia_neta)} más en caja</b> que si no haces nada.</p>`
       : `<p class="rec-gana">Así evitas botar unas ${a.unidades_rescatadas.toFixed(0)}.</p>`;
+    const precio = fleje(a);
+    const antes = descartadas ? "Descartaste la opción anterior. Te recomiendo" : "Te recomiendo";
+    // con fleje, el precio lo dice el fleje: arriba solo qué hacer
+    const texto = precio
+      ? `<p class="rec-titulo rec-que">${antes} <b>${QUE_HACER[a.tipo]}</b></p>${precio}`
+      : `<p class="rec-titulo">${descartadas ? `${antes} esta otra` : antes}</p><p class="rec-texto">${esc(a.detalle)}</p>`;
     return `
     <div class="base acc recomendada" data-tipo="${esc(a.tipo)}">
       <div class="js-salida"></div>
       <div class="base-texto">
-        <p class="rec-titulo">${descartadas ? "Descartaste la opción anterior. Te recomiendo esta otra" : "Te recomiendo"}</p>
-        <p class="rec-texto">${esc(a.detalle)}</p>
+        ${texto}
         ${gana}
       </div>
       <div class="base-acciones">

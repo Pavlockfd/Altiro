@@ -106,6 +106,19 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .base .rec-texto { margin:8px 0 0; font-size:21px; line-height:1.26; font-weight:700; letter-spacing:-.02em; }
 .base .rec-gana { margin:8px 0 0; font-size:15px; line-height:1.4; color:#cfcfcf; }
 .base .rec-gana b { color:#fff; }
+/* descuento y pack: el precio nuevo como fleje de góndola (amarillo con texto negro, contraste alto) */
+:root { --fleje:#ffd23f; }
+.base .rec-que { font-size:15px; font-weight:400; color:#cfcfcf; }
+.base .rec-que b { color:#fff; font-weight:700; }
+.fleje { margin-top:10px; display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"etq dcto" "precio antes";
+         align-items:end; gap:4px 12px; padding:9px 14px 11px; border-radius:6px; background:var(--fleje); color:var(--ink); }
+.fl-etq { grid-area:etq; align-self:start; font-size:11.5px; line-height:1.3; font-weight:800; letter-spacing:.06em;
+          text-transform:uppercase; }
+.fl-dcto { grid-area:dcto; justify-self:end; align-self:start; background:var(--ink); color:#fff; font-size:15px; font-weight:800;
+           padding:3px 8px; border-radius:5px; }
+.fl-precio { grid-area:precio; font-size:40px; line-height:1; font-weight:900; letter-spacing:-.045em; }
+.fl-antes { grid-area:antes; justify-self:end; font-size:13.5px; font-weight:600; color:var(--texto2); white-space:nowrap; }
+.fl-antes s { text-decoration-thickness:2px; }
 .base .btn { background:#fff; border-color:#fff; color:var(--ink); }
 .base .btn:hover { background:#e6e6e6; }
 .base .btn:disabled { background:#2e2e2e; border-color:#2e2e2e; color:#8c8c8c; }
@@ -153,10 +166,12 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .estado-tienda { padding:18px 16px; }
 .et-frase { margin:0; font-size:15.5px; line-height:1.45; color:var(--texto2); }
 .et-frase b { color:var(--ink); }
-.et-cuentas { list-style:none; margin:18px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(64px, 1fr)); gap:8px; }
-.et-cuentas li { display:grid; gap:4px; border-radius:8px; }
+/* cada cuenta en una línea: la cifra y, a su lado, la forma y la palabra */
+.et-cuentas { list-style:none; margin:16px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:10px 22px; }
+.et-cuentas li { display:flex; align-items:center; gap:8px; border-radius:8px; }
 .et-cuentas b { font-size:30px; line-height:1; font-weight:800; letter-spacing:-.03em; }
-.et-cuentas span { display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:600; }
+.et-cuentas span { display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:600; white-space:nowrap; }
+@media (min-width: 641px) { .et-cuentas { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); } }
 
 .semana { padding:18px 16px 16px; }
 .semana h3 { margin:0; }
@@ -381,6 +396,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base, .acc.recomendada { padding-top:16px; }
   .base .rec-texto { font-size:18px; }
   .base .rec-gana { font-size:14px; }
+  .fl-precio { font-size:34px; }
   .btn-principal { margin-top:12px; min-height:52px; }
 }
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
