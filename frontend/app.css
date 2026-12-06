@@ -31,9 +31,9 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 /* ================================================== Hoy: avance de la guía */
 .guia-resumen { padding:6px 8px 0; }
 .avance { display:flex; gap:3px; }
-.avance i { flex:1; height:4px; border-radius:2px; background:#dad6cc; }
+.avance i { flex:1; height:4px; border-radius:2px; background:#dcdcdc; }
 .avance i.si { background:var(--ink); }
-.avance-continuo { height:4px; border-radius:2px; background:#dad6cc; overflow:hidden; }
+.avance-continuo { height:4px; border-radius:2px; background:#dcdcdc; overflow:hidden; }
 .avance-continuo i { display:block; height:100%; background:var(--ink); }
 .avance-texto { margin:0; min-height:36px; display:flex; align-items:center; font-size:13.5px; color:var(--muted); }
 #guia > .ok, #guia > .info, #guia > .error { margin:4px var(--lado) 6px; }
@@ -68,7 +68,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .cifra b { font-size:52px; line-height:1; font-weight:800; letter-spacing:-.04em; }
 .cifra b.cifra-mala { color:var(--rojo); }
 .cifra > span { font-size:13px; color:var(--muted); }
-.flecha-gris { margin-top:14px; color:#858075; }
+.flecha-gris { margin-top:14px; color:#858585; }
 
 /* fichas bajo la cifra: Por qué, Comparar y Contar, a la vista */
 .fichas { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px; }
@@ -80,7 +80,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 /* ficha abierta: negra */
 .ficha-det[open] > .ficha, .tarea:has(.js-conteo:not(:empty)) .ficha-contar { background:var(--ink); border-color:var(--ink); color:#fff; }
 /* lo que abre cada ficha va debajo de la fila (Contar abre su formulario en .js-conteo) */
-.panel { display:none; background:#fff; border-radius:18px; padding:16px; margin-top:12px; }
+.panel { display:none; background:#fff; border:1.5px solid var(--line); border-radius:18px; padding:16px; margin-top:12px; }
 .tarea:has(.det-porque[open]) .panel-porque, .tarea:has(.det-comparar[open]) .panel-comparar { display:block; }
 @supports not selector(:has(*)) { .panel { display:block; } }
 .panel .exp { margin:0; font-size:15.5px; line-height:1.5; }
@@ -107,7 +107,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .base .rec-gana { margin:8px 0 0; font-size:15px; line-height:1.4; color:#cfcfcf; }
 .base .rec-gana b { color:#fff; }
 .base .btn { background:#fff; border-color:#fff; color:var(--ink); }
-.base .btn:hover { background:#e8e6e0; }
+.base .btn:hover { background:#e6e6e6; }
 .base .btn:disabled { background:#2e2e2e; border-color:#2e2e2e; color:#8c8c8c; }
 .btn-principal { width:100%; min-height:56px; margin-top:18px; justify-content:space-between; padding:0 18px;
                  font-size:16.5px; text-align:left; }
@@ -134,7 +134,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .pasos-tarea .btn { display:flex; width:fit-content; margin-top:8px; }
 .pasos-tarea small { display:block; margin-top:6px; color:var(--muted); }
 .pasos-tarea details { margin-top:4px; font-size:14.5px; }
-.pasos-tarea pre { white-space:pre-wrap; font:inherit; font-size:14px; background:#fff; border-radius:12px;
+.pasos-tarea pre { white-space:pre-wrap; font:inherit; font-size:14px; background:var(--fondo-suave); border-radius:12px;
                    padding:12px 14px; margin:6px 0 0; }
 .pasos-tarea.sigue { gap:10px; }
 .pasos-tarea.sigue > li { padding-left:20px; min-height:0; }
@@ -145,7 +145,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .fin-marca { width:56px; height:56px; border-radius:50%; background:var(--verde); color:#fff; display:grid;
              place-items:center; margin:18px 0 6px; }
 .fin-texto { font-size:16px; color:var(--texto2); margin:10px 0 0; }
-.fin-saltadas { background:#fff; border-radius:18px; padding:16px; margin-top:20px; display:grid; gap:12px; }
+.fin-saltadas { background:#fff; border:1.5px solid var(--line); border-radius:18px; padding:16px; margin-top:20px; display:grid; gap:12px; }
 .fin-saltadas p { margin:0; }
 
 /* ================================================== Hoy: al bajar */
@@ -188,12 +188,12 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .botones { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .pie-lote { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; font-size:14px;
             border-top:1px solid var(--line-suave); }
-.piezas { background:var(--bg); border-radius:14px; padding:12px 14px; margin-top:8px; font-size:14px; }
+.piezas { background:var(--fondo-suave); border-radius:14px; padding:12px 14px; margin-top:8px; font-size:14px; }
 .pieza + .pieza { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
 .pieza pre { white-space:pre-wrap; font:inherit; margin:4px 0 8px; }
 .pieza small { display:block; margin-top:4px; color:var(--muted); }
 .form-conteo { display:grid; gap:10px; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:14px; margin:12px 0; }
-.plegables .form-conteo { background:var(--bg); border:0; }
+.plegables .form-conteo { background:var(--fondo-suave); border:0; }
 
 /* bienvenida (primera vez) */
 .bienvenida { padding:22px 18px; margin-top:10px; }
@@ -303,7 +303,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 .tabla .tag { font-size:13px; }
 
 /* ================================================== Gráficos (colores de datos validados para daltonismo sobre
-   #f4f3f0 y blanco; nunca van solos: siempre leyenda, cifra o texto) */
+   blanco y #f4f4f4; nunca van solos: siempre leyenda, cifra o texto) */
 :root { --s-vende:#2f5fd0; --s-salva:#00866f; --s-bota:#d7261e; --s-calma:#858075; }
 .seg-bar { display:flex; gap:2px; height:24px; }
 .seg { display:flex; align-items:center; justify-content:center; min-width:4px; border-radius:5px; color:#fff;
@@ -364,13 +364,13 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 .med-nota .sw { width:20px; height:10px; margin-top:3px; }
 
 .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin:10px 0 4px; }
-.kpi { background:var(--bg); border-radius:14px; padding:12px 14px; }
+.kpi { background:var(--fondo-suave); border-radius:14px; padding:12px 14px; }
 .kpi b { display:block; font-size:22px; font-weight:800; letter-spacing:-.02em; }
 .kpi span { display:block; margin-top:2px; color:var(--muted); font-size:13px; line-height:1.35; }
 .kpi-vencido { background:#fce9e7; }
 .nota-kpi { grid-column:1/-1; margin:0; color:var(--muted); font-size:12.5px; }
 
-.vacio { background:var(--bg); border-radius:14px; padding:18px; text-align:center; color:var(--muted); font-size:14px; }
+.vacio { background:var(--fondo-suave); border-radius:14px; padding:18px; text-align:center; color:var(--muted); font-size:14px; }
 
 .globo { position:absolute; z-index:50; max-width:260px; background:var(--ink); color:#fff; font-size:13px; line-height:1.35;
          padding:7px 11px; border-radius:10px; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.18); }

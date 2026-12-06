@@ -1,13 +1,13 @@
 /* Estilos compartidos de AlTiro (tablero, modo demo, cartel, entrada y revisión).
    Primero celular: todo lo que se toca mide al menos 44 px de alto. Sin fuentes externas: la del sistema.
-   Colores de texto con contraste AA sobre --bg y sobre blanco. El color nunca va solo: siempre con texto o forma. */
+   Colores de texto con contraste AA sobre blanco y sobre --fondo-suave. El color nunca va solo: siempre con texto o forma. */
 :root {
-  --bg:#f4f3f0; --card:#fff; --ink:#141414; --texto2:#3b3b3b; --muted:#5e5e5e;
-  --line:#dedbd3; --line-suave:#ece9e2; --borde-campo:#c9c5bb;
+  --bg:#fff; --card:#fff; --fondo-suave:#f4f4f4; --ink:#141414; --texto2:#3b3b3b; --muted:#5e5e5e;
+  --line:#e2e2e2; --line-suave:#ededed; --borde-campo:#c6c6c6;
   --rojo:#c42019; --rojo-fondo:#d7261e;           /* texto rojo / relleno rojo */
   --amarillo:#8a5a00; --amarillo-fondo:#f2a516;   /* texto ámbar / relleno ámbar */
   --verde:#2f7a58;
-  --acento:#141414; --acento-suave:#ece9e2;       /* la app es tinta sobre papel: el acento es el negro */
+  --acento:#141414; --acento-suave:#ededed;       /* la app es tinta sobre papel blanco: el acento es el negro */
   --pendiente:#c98500; --pendiente-fondo:#fff8e6;
   --foco:#2f5fd0;
   --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -31,7 +31,7 @@ main, .card { overflow-wrap:anywhere; }          /* nombres o textos largos nunc
                clip-path:inset(50%); white-space:nowrap; }
 
 /* franja del modo demo (la arma comun.js) */
-.franja-prueba { background:#e8e6e0; color:var(--texto2); font-size:12.5px; line-height:1.4; padding:7px 16px;
+.franja-prueba { background:var(--fondo-suave); color:var(--texto2); font-size:12.5px; line-height:1.4; padding:7px 16px;
                  display:flex; flex-wrap:wrap; justify-content:center; gap:2px 14px; text-align:center; }
 .franja-prueba b { color:var(--ink); font-weight:600; }
 .franja-prueba a { color:var(--ink); font-weight:600; }
@@ -47,7 +47,7 @@ main, .card { overflow-wrap:anywhere; }          /* nombres o textos largos nunc
 .btn-sec { background:#fff; color:var(--ink); border-color:var(--borde-campo); }
 .btn-sec:hover { background:#fff; border-color:var(--ink); }
 .btn-ancho { width:100%; }
-.btn:disabled { background:#dedbd3; border-color:#dedbd3; color:#5e5e5e; cursor:not-allowed; }
+.btn:disabled { background:#e4e4e4; border-color:#e4e4e4; color:#5e5e5e; cursor:not-allowed; }
 .btn-link { font:inherit; font-weight:600; background:none; border:0; color:var(--ink); text-decoration:underline;
             text-underline-offset:3px; text-decoration-thickness:1.5px; cursor:pointer; padding:10px 0;
             min-height:44px; text-align:left; }
@@ -58,16 +58,16 @@ main, .card { overflow-wrap:anywhere; }          /* nombres o textos largos nunc
 input[type=date], input[type=number], input[type=search], input[type=text], input[type=password], select, textarea {
   font:inherit; color:var(--ink); width:100%; min-height:52px; padding:10px 14px; border:1.5px solid var(--borde-campo);
   border-radius:14px; background:#fff; }
-input:hover, select:hover, textarea:hover { border-color:#858075; }
+input:hover, select:hover, textarea:hover { border-color:#858585; }
 label.campo { display:grid; gap:6px; font-size:14px; font-weight:600; color:var(--texto2); }
 .pendiente { border:2px solid var(--pendiente) !important; background:var(--pendiente-fondo) !important; }
 
-/* grupos blancos y mensajes */
-.card { background:var(--card); border-radius:18px; padding:18px 16px; margin-bottom:12px; }
+/* grupos blancos (con borde, sobre la página blanca) y mensajes */
+.card { background:var(--card); border:1.5px solid var(--line); border-radius:18px; padding:18px 16px; margin-bottom:12px; }
 .alerta, .info, .error, .ok { padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.45; margin:8px 0;
                               border-left:3px solid; }
 .alerta { background:#fff4dc; border-color:var(--pendiente); color:#4a3200; }
-.info { background:var(--line-suave); border-color:#858075; color:var(--texto2); }
+.info { background:var(--fondo-suave); border-color:#858585; color:var(--texto2); }
 .error { background:#fce9e7; border-color:var(--rojo-fondo); color:#7a1712; }
 .ok { background:#e5f1ea; border-color:var(--verde); color:#1d4d37; }
 .alerta a, .info a, .error a, .ok a, .alerta b, .info b, .error b, .ok b { color:inherit; }
