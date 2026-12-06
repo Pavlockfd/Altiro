@@ -36,8 +36,8 @@ main { padding:0 12px calc(var(--nav-alto) + 28px); }
 /* alto mínimo: lo que queda bajo el encabezado y el avance (y la franja del modo demo, si está), para que la base
    llegue justo a la navegación cuando todo cabe en la pantalla */
 :root { --franja:0px; }
-body:has(> .franja-prueba) { --franja:52px; }
-@media (min-width: 600px) { body:has(> .franja-prueba) { --franja:46px; } }
+body:has(> .franja-prueba) { --franja:48px; }
+@media (min-width: 600px) { body:has(> .franja-prueba) { --franja:40px; } }
 .tarea { display:flex; flex-direction:column; padding:6px 8px 0;
          min-height:calc(100vh - var(--nav-alto) - var(--franja) - 100px);
          min-height:calc(100svh - var(--nav-alto) - var(--franja) - 100px); }
@@ -250,8 +250,8 @@ body:has(> .franja-prueba) { --franja:52px; }
 
 /* base de Cargar: qué falta y "Crear lote". Hasta tablet, siempre abajo, pegada a la navegación */
 .barra-accion { display:grid; gap:10px; margin:20px -12px 0; padding:16px 20px 12px; }
-@media (max-width: 1023px) {
-  #vista-cargar { display:flex; flex-direction:column; min-height:calc(100svh - var(--nav-alto) - var(--franja) - 56px); }
+@media (max-width: 799px) {
+  #vista-cargar { display:flex; flex-direction:column; min-height:calc(100svh - var(--nav-alto) - 56px); }
   #vista-cargar > .pasos { margin-bottom:20px; }
   #vista-cargar > .barra-accion { margin-top:auto; }
 }
@@ -375,29 +375,34 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
          padding:7px 11px; border-radius:10px; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.18); }
 
 /* ================================================== pantallas más anchas */
-/* tablet: igual que el celular, en una columna más angosta; la base negra sigue pegada a la navegación */
-@media (min-width: 641px) and (max-width: 1023px) {
-  header, main { max-width:720px; }
-}
-/* escritorio: la navegación queda como una barra flotante al centro y la tarea va en dos columnas */
-@media (min-width: 1024px) {
+/* hasta 799 px (celular y tablet angosta): una columna a todo el ancho, con la base negra de borde a borde y
+   pegada a la navegación. Desde 800 px: dos columnas, lo que pasa a la izquierda y lo que decides a la derecha,
+   y la navegación como barra flotante al centro. */
+@media (min-width: 800px) {
   :root { --nav-alto:88px; }
   nav { left:50%; right:auto; bottom:14px; width:520px; transform:translateX(-50%); border-radius:22px; padding:8px; }
-  main { padding:0 20px calc(var(--nav-alto) + 32px); }
+  header { padding:0 24px; }
+  main { padding:0 24px calc(var(--nav-alto) + 32px); }
   .guia-resumen { padding:6px 0 0; }
   .tarea { min-height:0; padding:14px 0 0; }
-  .tarea:not(.fin) { display:grid; grid-template-columns:minmax(0, 1fr) 400px; gap:40px; align-items:start; }
+  .tarea:not(.fin) { display:grid; grid-template-columns:minmax(0, 1fr) clamp(320px, 36vw, 420px); gap:40px; align-items:start; }
   .tarea-info { margin:0; }
   .base { border-radius:24px; }
   .tarea > .base { margin:0; position:sticky; top:16px; bottom:auto; }
-  .barra-accion.base { margin:24px 0 0; bottom:calc(var(--nav-alto) + 8px); }
   .hoy-abajo { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; align-items:start; }
   .hoy-abajo > .plegables, .hoy-abajo > .nota { grid-column:1 / -1; }
   .hoy-abajo .card { margin:0; }
-  .pasos, .barra-accion.base, #resultadoCarga { max-width:640px; }
+  /* Llegó mercadería: los pasos a la izquierda; qué falta y "Crear lote" a la derecha, a la vista */
+  #vista-cargar { display:grid; grid-template-columns:minmax(0, 1fr) clamp(300px, 34vw, 400px); column-gap:40px; align-items:start; }
+  #vista-cargar > h2 { grid-column:1 / -1; }
+  #vista-cargar > .pasos { grid-column:1; grid-row:2; margin:0; }
+  #vista-cargar > .barra-accion { grid-column:2; grid-row:2; margin:0; position:sticky; top:16px; bottom:auto; }
+  #vista-cargar > #resultadoCarga { grid-column:1; }
 }
+/* pantallas grandes: más ancho útil */
+@media (min-width: 1200px) { header, main { max-width:1140px; } }
 /* pantallas bajas: la base se achica; si no cabe, deja de estar fija (si no, taparía la cifra de la tarea) */
-@media (max-width: 1023px) and (max-height: 700px) {
+@media (max-width: 799px) and (max-height: 700px) {
   .base, .acc.recomendada { padding-top:16px; }
   .base .rec-texto { font-size:18px; }
   .base .rec-gana { font-size:14px; }
@@ -405,7 +410,13 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 }
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
    (en "Llegó mercadería" la base es baja y sigue fija) */
-@media (max-width: 1023px) and (max-height: 899px) { .tarea > .base { position:static; } }
+@media (max-width: 799px) and (max-height: 899px) { .tarea > .base { position:static; } }
+/* el alto de la franja del modo demo cambia con el ancho: si la base no llega justo a la navegación, su borde
+   inferior negro se alarga y tapa la diferencia */
+@media (max-width: 799px) {
+  .tarea > .base { box-shadow:0 24px 0 var(--ink); }
+  .hoy-abajo { margin-top:40px; }
+}
 /* celular: un poco menos de aire para que la tarea y su decisión quepan en la pantalla */
 @media (max-width: 640px) {
   .avance-texto { min-height:32px; }
