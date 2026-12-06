@@ -1,7 +1,13 @@
 """Ajustes comunes de las pruebas."""
 import pytest
 
-from app import seguridad
+from app import riesgo, seguridad
+
+
+@pytest.fixture(autouse=True)
+def demo_en_dia_fijo(monkeypatch):
+    """Las pruebas usan el minimarket de ejemplo en su día base fijo, no corrido al día real."""
+    monkeypatch.setattr(riesgo, "DEMO_A_HOY", False)
 
 
 @pytest.fixture(autouse=True)

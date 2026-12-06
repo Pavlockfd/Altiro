@@ -34,6 +34,9 @@ Se pueden mover, envolver en otros elementos o restilizar. **No renombrar ni bor
 | Resultados | `#enJuego` | Medidor: qué parte de la pérdida posible evitan las acciones (`Vistas.enJuego`) |
 | Resultados | `#resHeroe`, `#resGrafico`, `#resGraficoCat` | Cifra principal, gráfico de lo botado por día y barras por categoría (las tablas `#resSerie` y `#resCategorias` quedan en "Ver como tabla") |
 | Resultados | `#kpis` | Lo que está en juego hoy: pérdida estimada y cuánto evitan las acciones (lo llena `Vistas.kpis`) |
+| Cargar | `.modos [data-modo]` (`recibir` / `vender`), `#modoRecibir`, `#modoVender` | Pestaña "Recibir y vender": la lógica muestra un modo con `hidden` y marca su botón con `aria-selected` |
+| Cargar (vender) | `#ventaCaja`, `#ventaCajaSelector`, `#ventaCajaUnidades`, `#ventaCajaGuardar` | Venta: producto por foto del código o por nombre (selector de `comun.js`) y unidades |
+| Cargar (vender) | `#ventaCajaEstado`, `#ventasHoy` | Resultado de la venta (`Vistas.ventaRegistrada`) y ventas de hoy (`Vistas.ventasHoy`); botones `data-accion="deshacer-venta"` con `data-id` y `data-registrado` |
 | Cargar | `#paso1`, `#paso2`, `#paso3` | Pasos; reciben la clase `listo` al completarse |
 | Cargar | `#selector` | Selector de producto (lo arma `comun.js`) |
 | Cargar | `#fotoFecha` (input file), `#fechaInicio`, `#aMano`, `#fechaLectura`, `#fechaCampo`, `#fechaAvisos`, `#fechaEtiqueta`, `#fechaFinal` (input date), `#otraFoto` | Paso de la fecha |

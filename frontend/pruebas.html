@@ -31,9 +31,10 @@
     <h1>Modo demo</h1>
     <a href="/" class="btn-link">← Volver a AlTiro</a>
   </div>
-  <p class="ayuda">Para recorrer AlTiro sin esperar días reales: cambia la fecha, usa la IA real o una simulada y
-    vuelve a cero cuando quieras. El minimarket de la demo (productos, ventas de 8 semanas y lotes) es sintético y
-    nunca se borra. Abajo hay casos para recorrer, cada uno con lo que debería pasar.</p>
+  <p class="ayuda">Para recorrer AlTiro: usa la IA real o una simulada y vuelve a cero cuando quieras. Todo se calcula
+    con la fecha real de hoy. El minimarket de la demo (productos, ventas de 8 semanas y lotes) es sintético, nunca se
+    borra y sus fechas se mueven solas para quedar al día de hoy. Abajo hay casos para recorrer, cada uno con lo que
+    debería pasar.</p>
   <p><a class="btn" href="/?recorrido=1#hoy">▶ Recorrido guiado de 2 minutos</a>
     <span class="leido">Para mostrar AlTiro a alguien que no lo conoce (por ejemplo, el jurado).</span></p>
 
@@ -43,21 +44,7 @@
   </section>
 
   <section class="card">
-    <h3>1. Fecha</h3>
-    <p class="leido">Toda la app (Hoy, Llegó mercadería, Revisión) calcula como si hoy fuera esta fecha.
-      Los datos de demostración están armados para el 4 de diciembre de 2026.</p>
-    <input type="date" id="dia" aria-label="Fecha de prueba">
-    <div class="fila">
-      <button class="btn btn-sec btn-chico" data-dia="demo">Día de la demo</button>
-      <button class="btn btn-sec btn-chico" data-dia="real">Hoy (real)</button>
-      <button class="btn btn-sec btn-chico" data-dia="+1">+1 día</button>
-      <button class="btn btn-sec btn-chico" data-dia="+3">+3 días</button>
-      <button class="btn btn-sec btn-chico" data-dia="+7">+7 días</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <h3>2. Inteligencia artificial</h3>
+    <h3>1. Inteligencia artificial</h3>
     <label class="opcion"><input type="radio" name="ia" value="simulada">
       <span><b>Simulada</b> (gratis): no lee la foto, responde siempre según el escenario elegido. Sirve cualquier
         foto. Ideal para probar alertas y botones.</span></label>
@@ -68,7 +55,7 @@
   </section>
 
   <section class="card">
-    <h3>3. Volver a cero</h3>
+    <h3>2. Volver a cero</h3>
     <div class="fila">
       <button class="btn" data-reiniciar="lotes,lecturas,decisiones,inventario,local,cache,catalogo_ejemplo,ventas,historial_ejemplo">Dejar todo como recién instalado</button>
     </div>
@@ -92,10 +79,10 @@
 
   <section>
     <div class="cabecera">
-      <h2>4. Casos para recorrer</h2>
+      <h2>3. Casos para recorrer</h2>
       <span class="leido" id="avance"></span>
     </div>
-    <p class="ayuda">"Preparar y abrir" deja la fecha y la IA como pide el caso y abre la pantalla. Marca cómo te fue;
+    <p class="ayuda">"Preparar y abrir" deja la IA como pide el caso y abre la pantalla. Marca cómo te fue;
       si algo falla, anota qué pasó y queda guardado en este navegador.</p>
     <div class="fila">
       <a class="btn btn-sec btn-chico" href="/api/pruebas/codigo-ejemplo.png" download="codigo_maruchan.png">Descargar código de barras de prueba</a>
@@ -119,67 +106,61 @@
 <script>
 // ------------------------------------------------ casos de prueba
 const CASOS = [
-  { id:"hoy", titulo:"La guía del día: una tarea a la vez", dia:"demo", reiniciar:["decisiones"], abrir:"/#hoy",
+  { id:"hoy", titulo:"La guía del día: una tarea a la vez", reiniciar:["decisiones"], abrir:"/#hoy",
     pasos:["Lee la tarea 1: qué pasa con el producto y qué te recomienda AlTiro.", "Toca «Sí, aplicar el descuento».", "Sigue los pasos de «Ahora haz esto» y toca «Listo, siguiente tarea».", "En la tarea siguiente toca «No, ver otra opción».", "En otra toca «Hacerlo más tarde».", "Recarga la página."],
     esperado:"Arriba dice cuántas tareas hay y cuánto toman, y la barra avanza con cada una. Cada tarea muestra una sola recomendación (las demás quedan en «Ver otras opciones»). Al aprobar aparecen los pasos concretos: cartel, precio y WhatsApp. Al descartar aparece la otra opción. Lo dejado para más tarde pasa al final. Al recargar, el avance se mantiene. Al terminar: «Listo por hoy» y qué sigue." },
-  { id:"ventas", titulo:"Subir las ventas de la caja", dia:"demo", reiniciar:["ventas"], abrir:"/#catalogo",
+  { id:"ventas", titulo:"Subir las ventas de la caja", reiniciar:["ventas"], abrir:"/#catalogo",
     pasos:["Descarga «ventas de la caja de ejemplo» (botón de arriba): una fila por boleta, 4 semanas.", "En «Mi local» › «Ventas del local» elige ese archivo.", "Lee la vista previa y toca «Guardar ventas».", "Vuelve a subir el mismo archivo y guarda otra vez.", "Abre «Anotar una venta a mano», elige un producto, escribe 12 y guarda."],
     esperado:"La vista previa dice qué columnas reconoció, cuántos productos y días trae y avisa que «Bolsa reutilizable» no está en tu lista (sus ventas no se usan). No guarda nada hasta confirmar. Subirlo dos veces no duplica. La venta a mano queda anotada para hoy." },
-  { id:"dias", titulo:"Pasar los días", dia:"+3", abrir:"/#hoy",
-    pasos:["Compara con el tablero del caso anterior."],
-    esperado:"Con 3 días más, hay más lotes urgentes y los descuentos son más fuertes." },
-  { id:"vencidos", titulo:"Retirar lo vencido", dia:"+3", reiniciar:["inventario"], abrir:"/#hoy",
-    pasos:["En «Hoy», las primeras tareas son los productos vencidos.", "En uno escribe cuántas se botaron y toca «Listo, lo retiré».", "En otro toca «Listo, lo retiré» sin escribir nada.", "En otro toca «Ya no quedaba ninguno»."],
-    esperado:"Los vencidos salen primero y nunca con descuento. Sin escribir las botadas no deja cerrar. Al cerrar, la guía confirma el retiro y pasa a la tarea siguiente." },
-  { id:"cartel", titulo:"Cartel imprimible y WhatsApp", dia:"demo", reiniciar:["decisiones"], abrir:"/#catalogo",
+  { id:"cartel", titulo:"Cartel imprimible y WhatsApp", reiniciar:["decisiones"], abrir:"/#catalogo",
     pasos:["En «Nombre del local» escribe un nombre (ej. Almacén Doña Rosa) y guarda.", "Ve a Hoy y aprueba un descuento y, en otro lote, un pack.", "Toca «Imprimir cartel» en cada uno.", "Toca «Enviar por WhatsApp»."],
     esperado:"El cartel trae el nombre del local, el precio de antes tachado, el de hoy y el % real. En el pack dice «Por separado» con la suma de ambos productos y nombra los dos. WhatsApp se abre con el mensaje listo; no se envía nada solo." },
-  { id:"resultados", titulo:"Resultados: la merma real", dia:"+3", abrir:"/#resultados",
-    pasos:["Haz antes el caso «Retirar lo vencido» (retira al menos un lote escribiendo las botadas).", "Mira la pestaña Resultados.", "Cambia el período a 7 días."],
+  { id:"resultados", titulo:"Resultados: la merma real", abrir:"/#resultados",
+    pasos:["Mira la pestaña Resultados (trae el historial de ejemplo de las últimas 4 semanas).", "Cambia el período a 7 días."],
     esperado:"Muestra lo botado y donado (unidades y monto a costo) por día, por categoría y lote por lote. Lo evitado por las acciones dice «estimado». Si no se ha retirado nada, lo dice en vez de mostrar cifras inventadas." },
-  { id:"stock", titulo:"El stock baja y se corrige contando", dia:"+1", reiniciar:["inventario"], abrir:"/#hoy",
-    pasos:["Abre «Todo lo que tienes en la tienda» (abajo en Hoy) y mira la Leche entera (lote L0001): ingresó con 68.", "Toca «Quedan…» y escribe 50.", "En el panel avanza a +3 días y vuelve a mirarla."],
-    esperado:"Con +1 día dice ~47 u. (estimado). Tras contar dice 50 u. (contadas). Con +3 días vuelve a bajar desde 50. Contar 0 la cierra como agotada." },
-  { id:"vida", titulo:"Aviso según vida útil (producto sin ventas)", dia:"demo", ia:"normal", abrir:"/#cargar",
+  { id:"stock", titulo:"El stock se corrige contando", reiniciar:["inventario"], abrir:"/#hoy",
+    pasos:["Abre «Todo lo que tienes en la tienda» (abajo en Hoy) y mira la Leche entera (lote L0001): ingresó con 68.", "Toca «Quedan…» y escribe 50."],
+    esperado:"Antes de contar dice 68 u. (estimado). Tras contar dice 50 u. (contadas); desde mañana baja según las ventas. Contar 0 la cierra como agotada." },
+  { id:"vida", titulo:"Aviso según vida útil (producto sin ventas)", ia:"normal", abrir:"/#cargar",
     pasos:["Carga un lote de un producto importado (ej. «Sopa Maruchan»), con cualquier foto y 10 unidades. La IA simulada propone una fecha a 20 días.", "Ve a la pestaña Hoy."],
     esperado:"Aparece en «atención» aunque faltan 20 días: su vida útil es de un año y se marca a 30 días del vencimiento. La explicación lo dice. Con la regla antigua (3 días fijos) no habría aparecido." },
-  { id:"lote", titulo:"Cargar un lote completo", dia:"demo", ia:"pronto", abrir:"/#cargar",
+  { id:"lote", titulo:"Cargar un lote completo", ia:"pronto", abrir:"/#cargar",
     pasos:["Busca y elige un producto (ej. «yogur»).", "Toca «Foto de la fecha» y sube cualquier foto.", "Escribe 200 unidades.", "Toca «Crear lote».", "Lee «¿Qué sigue?» y toca «Volver a Hoy»."],
     esperado:"El botón dice qué falta hasta que está todo. El lote se crea y aparece en Hoy: 200 unidades que vencen en 2 días no alcanzan a venderse." },
-  { id:"vencida", titulo:"Fecha ya vencida", dia:"demo", ia:"vencida", abrir:"/#cargar",
+  { id:"vencida", titulo:"Fecha ya vencida", ia:"vencida", abrir:"/#cargar",
     pasos:["Elige un producto, sube una foto y escribe unidades.", "Intenta crear el lote con la fecha que propone la app."],
     esperado:"Sale una alerta, la fecha NO viene escrita y crear el lote con una fecha pasada se rechaza con un mensaje claro." },
-  { id:"lejana", titulo:"Fecha absurda para el producto", dia:"demo", ia:"lejana", abrir:"/#cargar",
+  { id:"lejana", titulo:"Fecha absurda para el producto", ia:"lejana", abrir:"/#cargar",
     pasos:["Sube una foto y luego elige un producto perecible (ej. leche o pan)."],
     esperado:"Al elegir el producto aparece la alerta de que la fecha no calza con su vida útil." },
-  { id:"mes", titulo:"Envase con solo mes y año", dia:"demo", ia:"mes_anio", abrir:"/#cargar",
+  { id:"mes", titulo:"Envase con solo mes y año", ia:"mes_anio", abrir:"/#cargar",
     pasos:["Elige un producto y sube una foto."],
     esperado:"Se avisa que el envase trae solo mes y año y se usa el último día de ese mes." },
-  { id:"elab", titulo:"Fecha de elaboración confundida", dia:"demo", ia:"elaboracion", abrir:"/#cargar",
+  { id:"elab", titulo:"Fecha de elaboración confundida", ia:"elaboracion", abrir:"/#cargar",
     pasos:["Elige un producto y sube una foto."],
     esperado:"Alerta: la elaboración es posterior al vencimiento; la fecha no viene escrita." },
-  { id:"baja", titulo:"La IA no está segura", dia:"demo", ia:"baja", abrir:"/#cargar",
+  { id:"baja", titulo:"La IA no está segura", ia:"baja", abrir:"/#cargar",
     pasos:["Elige un producto y sube una foto."],
     esperado:"El campo de fecha queda vacío y marcado en amarillo: hay que escribirla mirando el envase." },
-  { id:"sinfecha", titulo:"Foto sin fecha", dia:"demo", ia:"sin_fecha", abrir:"/#cargar",
+  { id:"sinfecha", titulo:"Foto sin fecha", ia:"sin_fecha", abrir:"/#cargar",
     pasos:["Elige un producto y sube una foto."],
     esperado:"Dice que no encontró fecha y deja escribirla a mano." },
-  { id:"caida", titulo:"La IA no responde", dia:"demo", ia:"error", abrir:"/#cargar",
+  { id:"caida", titulo:"La IA no responde", ia:"error", abrir:"/#cargar",
     pasos:["Elige un producto y sube una foto.", "Escribe la fecha a mano y crea el lote."],
     esperado:"Mensaje claro (sin fecha inventada) y el lote se puede crear igual con la fecha escrita." },
-  { id:"codigo", titulo:"Identificar el producto por código de barras", dia:"demo", ia:"normal", abrir:"/#cargar",
+  { id:"codigo", titulo:"Identificar el producto por código de barras", ia:"normal", abrir:"/#cargar",
     pasos:["Descarga el «código de barras de prueba» (arriba).", "En el paso Producto toca «Escanear código de barras» y sube esa imagen."],
     esperado:"Se elige solo «Sopa Maruchan…» del catálogo de ejemplo, sin gastar IA." },
-  { id:"nuevo", titulo:"Producto que no está en la lista", dia:"demo", ia:"normal", abrir:"/#cargar",
+  { id:"nuevo", titulo:"Producto que no está en la lista", ia:"normal", abrir:"/#cargar",
     pasos:["Busca algo que no exista (ej. «queque de naranja»).", "Agrégalo con su categoría."],
     esperado:"Queda elegido y luego aparece al buscarlo de nuevo; la vida útil sale de la categoría." },
-  { id:"excel", titulo:"Importar el catálogo desde Excel", dia:"demo", reiniciar:["catalogo"], abrir:"/#catalogo",
+  { id:"excel", titulo:"Importar el catálogo desde Excel", reiniciar:["catalogo"], abrir:"/#catalogo",
     pasos:["Descarga el «Excel de ejemplo» (arriba).", "En «Mi local», elige ese archivo.", "Revisa la vista previa e importa."],
     esperado:"Reconoce las columnas aunque tengan otros nombres, muestra cuántos productos son nuevos y no duplica al importar dos veces." },
-  { id:"real", titulo:"IA real con una foto de verdad (gasta 1 lectura)", dia:"real", ia:"real", abrir:"/#cargar",
+  { id:"real", titulo:"IA real con una foto de verdad (gasta 1 lectura)", ia:"real", abrir:"/#cargar",
     pasos:["Elige el producto y sube una foto real de la carpeta fotos_chile."],
     esperado:"La fecha leída coincide con la del envase o, si duda, avisa y pide escribirla." },
-  { id:"revision", titulo:"Revisión de fotos con trampas (gasta 1 lectura por foto)", dia:"real", ia:"real", abrir:"/revision",
+  { id:"revision", titulo:"Revisión de fotos con trampas (gasta 1 lectura por foto)", ia:"real", abrir:"/revision",
     pasos:["Deja marcadas las fechas trampa y elige 5 fotos.", "Revisa y guarda cada una.", "Toca «Ver resultados»."],
     esperado:"Algunas fotos traen una fecha alterada a propósito; los resultados dicen cuántas detectaste y el % de acierto de la IA." },
 ];
@@ -219,20 +200,6 @@ document.querySelectorAll("input[name=ia]").forEach(r =>
   r.addEventListener("change", () => usarIA(r.value, r.value === "simulada" ? $("#escenario").value : null)));
 $("#escenario").addEventListener("change", () => usarIA("simulada", $("#escenario").value));
 
-function sumarDias(iso, n) {
-  const d = new Date(iso + "T12:00"); d.setDate(d.getDate() + n);
-  return d.toLocaleDateString("sv-SE");
-}
-function fijarDia(valor) {
-  const dia = valor === "demo" ? DIA_DEMO : valor === "real" ? fechaLocal()
-            : /^[+-]\d+$/.test(valor) ? sumarDias(DIA_DEMO, +valor) : valor;
-  if (dia) localStorage.setItem("altiro_dia", dia);
-  $("#dia").value = diaPrueba();
-}
-$("#dia").value = diaPrueba();
-$("#dia").addEventListener("change", e => fijarDia(e.target.value));
-document.querySelectorAll("[data-dia]").forEach(b => b.addEventListener("click", () => fijarDia(b.dataset.dia)));
-
 async function reiniciar(que, preguntar = true) {
   if (preguntar && !confirm("¿Borrar " + (que.length > 3 ? "todos los datos de prueba" : que.join(", ")) + "? No se puede deshacer.")) return;
   try {
@@ -256,7 +223,7 @@ function pintarCasos() {
     return `<article class="card caso ${n.estado === "ok" ? "hecho" : n.estado === "falla" ? "falla" : ""}" data-id="${c.id}">
       <div class="cabecera"><h3>${i + 1}. ${esc(c.titulo)}</h3>
         ${n.estado ? `<span class="etiqueta">${n.estado === "ok" ? "✔ funciona" : "✖ falla"}</span>` : ""}</div>
-      <div class="leido">Prepara: fecha ${c.dia === "demo" ? "de la demo" : c.dia === "real" ? "real" : c.dia + " días"} ·
+      <div class="leido">Prepara:
         IA ${c.ia === "real" ? "real" : escTitulo ? "simulada «" + esc(escTitulo) + "»" : "sin cambios"}
         ${c.reiniciar ? " · borra " + esc(c.reiniciar.join(", ")) : ""}</div>
       <ol>${c.pasos.map(p => `<li>${esc(p)}</li>`).join("")}</ol>
@@ -279,7 +246,6 @@ $("#casos").addEventListener("click", async e => {
   const caso = CASOS.find(c => c.id === b.closest(".caso").dataset.id);
   if (b.dataset.accion === "preparar") {
     b.disabled = true;
-    fijarDia(caso.dia);
     if (caso.ia === "real") await usarIA("real");
     else if (caso.ia) { $("#escenario").value = caso.ia; await usarIA("simulada", caso.ia); }
     if (caso.reiniciar) await reiniciar(caso.reiniciar, false);

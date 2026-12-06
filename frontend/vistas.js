@@ -415,7 +415,7 @@ const Vistas = {
           <button class="btn" data-accion="retomar">Retomarlas ahora</button></div>` : ""}
         <p class="pasos-titulo">¿Qué sigue?</p>
         <ul class="pasos-tarea sigue">
-          <li>Cuando llegue mercadería, regístrala en <a href="#cargar">Recibir</a>.</li>
+          <li>Cuando llegue mercadería, regístrala en <a href="#cargar">Recibir y vender</a>.</li>
           <li>Mañana vuelve a esta pantalla: AlTiro te tendrá las tareas del día.</li>
           <li>Para ver cuánto has dejado de botar, mira <a href="#resultados">Resultados</a>.</li>
         </ul>
@@ -606,9 +606,30 @@ const Vistas = {
 
   // ---------------------------------------------------------------- CATÁLOGO
   resumenCatalogo: (total, conCodigo) => `${total} productos, ${conCodigo} con código de barras.` +
-    " Si un producto no trae vida útil, se usa la típica de su categoría.",
-  filaCatalogo: p => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.categoria)}</td>
-    <td>${esc(p.codigo_barras || "—")}</td><td>${p.vida_util_dias} días</td></tr>`,
+    " «Vence en» cuenta los días que faltan para el lote con stock que vence primero.",
+  // v: { dias_restantes, fecha_vencimiento, lotes[] } (lotes con stock, del que vence primero), o nada si no hay stock.
+  // abierto: si se muestran los lotes debajo. El nombre es un botón data-accion="ver-lotes".
+  filaCatalogo: (p, v, abierto) => {
+    const dias = d => d < 0 ? `Venció hace ${-d} ${-d === 1 ? "día" : "días"}`
+      : d === 0 ? "Hoy" : `${d} ${d === 1 ? "día" : "días"}`;
+    const fecha = f => new Date(f + "T12:00").toLocaleDateString("es-CL", { day:"numeric", month:"short", year:"numeric" });
+    const n = v ? v.lotes.length : 0;
+    const nombre = n
+      ? `<button type="button" class="btn-link cat-producto" data-accion="ver-lotes" data-id="${esc(p.producto_id)}"
+           aria-expanded="${abierto}">${esc(p.nombre)}</button>
+         <small class="cat-nlotes">${n} ${n === 1 ? "lote" : "lotes"}</small>`
+      : esc(p.nombre);
+    const fila = `<tr${abierto ? ' class="cat-abierta"' : ""}><td>${nombre}</td><td>${esc(p.categoria)}</td>
+    <td>${esc(p.codigo_barras || "—")}</td><td${v ? ` title="${esc(fecha(v.fecha_vencimiento))}"` : ""}>${
+      v ? dias(v.dias_restantes) + (n > 1 ? " <small>(el primero)</small>" : "") : "Sin stock"}</td></tr>`;
+    if (!abierto || !n) return fila;
+    return fila + `<tr class="cat-lotes"><td colspan="4"><table class="tabla">
+      <thead><tr><th>Lote</th><th>Vence</th><th>Vence en</th><th>Quedan</th></tr></thead><tbody>${
+      v.lotes.map(l => `<tr><td><span class="tag ${l.nivel}">${mayus(NIVEL_TEXTO[l.nivel])}</span><br><small>${esc(l.lote_id)}</small></td>
+        <td>${esc(fecha(l.fecha_vencimiento))}</td><td>${dias(l.dias_restantes)}</td>
+        <td>${l.cantidad} <small>${l.stock_origen === "contado" ? "(contadas)" : "(estimadas)"}</small></td></tr>`).join("")
+      }</tbody></table></td></tr>`;
+  },
   vistaPrevia: (nombreArchivo, r) => `<p><b>Vista previa de «${esc(nombreArchivo)}»</b></p>
     <ul class="leido">${Object.entries(r.columnas_detectadas).map(([k, v]) => `<li>${esc(k)} ← columna «${esc(v)}»</li>`).join("")}</ul>
     ${r.aviso ? Vistas.mensaje("info", esc(r.aviso)) : ""}
@@ -643,6 +664,26 @@ const Vistas = {
   ventasImportadas: r => Vistas.mensaje("ok", `Listo: ventas de ${pl(r.dias, "día", "días")} y ${pl(r.productos, "producto", "productos")}.
     AlTiro ya las usa para calcular. <a href="#hoy">Ver qué hacer hoy</a>`),
   ventaGuardada: (nombre, unidades, fecha) => Vistas.mensaje("ok", `Guardado: ${esc(nombre)} · ${unidades} vendidas el ${esc(fechaLarga(fecha))}.`),
+
+  // ---------------------------------------------------------------- RECIBIR Y VENDER: venta en el momento
+  // r: { nombre, unidades, stock, lotes, vencidas, producto_id, registrado }. Botón data-accion="deshacer-venta".
+  ventaRegistrada: r => Vistas.mensaje(r.stock > 0 || r.lotes ? "ok" : "alerta", `
+    <b>Vendido: ${r.unidades} × ${esc(r.nombre)}</b><br>
+    ${r.lotes ? `Quedan ${r.stock} u. en ${pl(r.lotes, "lote", "lotes")}.`
+              : "Según AlTiro ya no queda stock de este producto: si aún hay en la góndola, regístralo en «Llegó mercadería»."}
+    ${r.vencidas ? ` <small>(${r.vencidas} u. vencidas por retirar)</small>` : ""}
+    <button type="button" class="btn-link" data-accion="deshacer-venta" data-id="${esc(r.producto_id)}"
+      data-registrado="${esc(r.registrado)}">Deshacer</button>`),
+  ventaDeshecha: (nombre, stock) => Vistas.mensaje("info", `Venta de ${esc(nombre)} deshecha. Quedan ${stock} u.`),
+  ventasHoy: lista => !lista.length ? `<p class="leido">Todavía no hay ventas anotadas hoy.</p>` : `
+    <p class="leido">${pl(lista.length, "venta", "ventas")} · ${lista.reduce((s, v) => s + v.unidades, 0)} unidades</p>
+    <div class="tabla-scroll"><table class="tabla">
+      <thead><tr><th>Hora</th><th>Producto</th><th>Unidades</th><th><span class="solo-lector">Deshacer</span></th></tr></thead>
+      <tbody>${lista.map(v => `<tr>
+        <td>${esc(new Date(v.registrado).toLocaleTimeString("es-CL", { hour:"2-digit", minute:"2-digit" }))}</td>
+        <td>${esc(v.nombre)}</td><td>${v.unidades}</td>
+        <td><button type="button" class="btn-link" data-accion="deshacer-venta" data-id="${esc(v.producto_id)}"
+          data-registrado="${esc(v.registrado)}">Deshacer</button></td></tr>`).join("")}</tbody></table></div>`,
 
   // ---------------------------------------------------------------- selector de producto (cargar lote y revisión)
   selector: () => `

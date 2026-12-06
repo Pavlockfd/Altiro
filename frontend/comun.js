@@ -1,5 +1,5 @@
 // LÓGICA compartida por las pantallas de AlTiro (tablero, revisión y modo demo):
-// llamadas a la API, catálogo, fecha de prueba y el comportamiento del selector de producto.
+// llamadas a la API, catálogo, fecha de hoy y el comportamiento del selector de producto.
 // Requiere vistas.js cargado antes (la apariencia vive allí). Ver CONTRATO.md.
 
 const $ = (selector, raiz = document) => raiz.querySelector(selector);
@@ -50,18 +50,17 @@ function enviarFoto(url, archivo) {
   return api(url, { method:"POST", body:fd });
 }
 
-// ------------------------------------------------ modo prueba (fecha simulada e IA simulada)
-// Los datos de demostración están armados para el 4 de diciembre de 2026. La fecha de prueba se cambia en /demo.
-const DIA_DEMO = "2026-12-04";
-const diaPrueba = () => localStorage.getItem("altiro_dia") || DIA_DEMO;
+// ------------------------------------------------ modo prueba (IA simulada)
+// Todo se calcula con la fecha real del momento: el minimarket de ejemplo se corre solo al día de hoy.
+localStorage.removeItem("altiro_dia");   // fecha de prueba de versiones anteriores: ya no se usa
+const diaPrueba = fechaLocal;
 
-// Franja arriba de la pantalla que avisa cuando se está probando (fecha distinta a hoy o IA simulada)
+// Franja arriba de la pantalla que avisa cuando se está probando (IA simulada o sin clave)
 async function franjaPrueba() {
   let ia;
   try { ia = await api("/api/uso-ia"); } catch { return; }
   if (!ia.panel_pruebas) return;   // en un local real (MODO_PRUEBAS=0) no se muestra
   const partes = [];
-  if (diaPrueba() !== fechaLocal()) partes.push(`fecha de prueba: <b>${esc(fechaLarga(diaPrueba()))}</b>`);
   if (ia.modo === "simulada") partes.push("IA <b>simulada</b> (no lee las fotos)");
   if (ia.modo === "ejemplo") partes.push("IA <b>sin clave</b> (respuesta de ejemplo)");
   if (ia.modo === "real") partes.push(`IA real · ${ia.llamadas_hoy}/${ia.tope_diario} lecturas hoy`);

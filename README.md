@@ -9,7 +9,9 @@ Un minimarket bota lácteos, pan, carnes y verduras porque se da cuenta tarde de
 ## Cómo se usa
 La app guía paso a paso: cada pantalla muestra una sola cosa por hacer y dice qué viene después.
 1. **La primera vez**, una bienvenida con 4 pasos: el nombre del local, la lista de productos, las ventas y el primer producto registrado.
-2. **Llegó mercadería:** el producto (código de barras o búsqueda), una foto de la fecha de vencimiento (la lee la IA) y las unidades.
+2. **Recibir y vender**, una pestaña con dos modos:
+   - **Llegó mercadería:** el producto (código de barras o búsqueda), una foto de la fecha de vencimiento (la lee la IA) y las unidades.
+   - **Registrar venta:** el producto se elige con una foto del código de barras (cámara del celular) o buscándolo por nombre. Cada venta baja el stock al tiro, del lote que vence primero (FIFO), y se puede deshacer. Abajo, lo vendido hoy.
 3. **Hoy**, cada mañana, las tareas del día **una a la vez** ("Tarea 2 de 7", con barra de avance):
    - **Primero, lo vencido:** sacarlo de la góndola y anotar cuánto se botó. Nunca se ofrece con descuento.
    - **Después, lo que está en riesgo:** qué pasa ("quedan unas 49, se venden unas 9 al día, vence mañana") y **una** recomendación: descuento, pack con un producto complementario o aviso a clientes suscritos. Las otras opciones quedan a un toque.
@@ -20,7 +22,7 @@ La app guía paso a paso: cada pantalla muestra una sola cosa por hacer y dice q
 ## Cómo decide el motor
 Es deliberadamente simple, para que el encargado entienda cada sugerencia:
 1. **Venta esperada:** promedio del mismo día de la semana en las últimas 4 semanas.
-2. **Stock por lote:** la cantidad de ingreso menos la venta de cada día, repartida en orden de vencimiento (FIFO: el que vence antes se vende primero). Un conteo reemplaza la estimación.
+2. **Stock por lote:** la cantidad de ingreso menos la venta de cada día, repartida en orden de vencimiento (FIFO: el que vence antes se vende primero). Las ventas de hoy registradas en «Recibir y vender» se restan al momento. Un conteo reemplaza la estimación.
 3. **Riesgo:** lo que no alcanza a venderse antes de vencer.
 4. **Descuento:** se prueba 10 %, 20 %… y se elige el **menor** que vende el lote, sin bajar del costo (el último día, hasta el 60 % del costo). El precio se redondea **hacia abajo** a uno terminado en 90, y el cartel muestra el porcentaje real.
 5. **Solo si conviene:** un descuento se sugiere si deja más plata que no hacer nada. La cuenta descuenta lo que se deja de cobrar a las unidades que igual se habrían vendido a precio normal; rebajar 20 unidades para salvar 2 no conviene, y el motor no lo propone.
@@ -64,11 +66,10 @@ uvicorn app.main:app                                 # http://localhost:8000
 ```
 Sin clave, la app funciona igual y la lectura de fotos responde con un ejemplo. Para usarla desde el celular, en la misma red wifi: `uvicorn app.main:app --host 0.0.0.0` y abrir `http://<IP-del-computador>:8000`; el botón de foto abre la cámara.
 
-**Modo demo** (`/demo`): el minimarket de la demo es sintético (productos, 8 semanas de ventas y lotes) y está armado para el 4 de diciembre de 2026. En el modo demo se puede:
-- cambiar la fecha (+1, +3, +7 días) para ver cómo cambian los riesgos;
+**Modo demo** (`/demo`): el minimarket de la demo es sintético (productos, 8 semanas de ventas y lotes) y todo se calcula con la fecha real del momento: las fechas de sus ventas y lotes se corren solas para quedar al día de hoy (los CSV están generados para el 4 de diciembre de 2026 y la app los desplaza al cargarlos). En el modo demo se puede:
 - usar la IA real o una simulada que no gasta cuota y responde según un escenario (fecha clara, vencida, solo mes y año, elaboración confundida, sin fecha, IA caída…);
 - volver a cero;
-- recorrer 21 casos, cada uno con lo que debería pasar;
+- recorrer 19 casos, cada uno con lo que debería pasar;
 - abrir el **recorrido guiado** de 2 minutos (botón en `/demo` y en la franja), que ilumina una parte de cada pantalla con una explicación corta, para mostrar AlTiro a quien no lo conoce.
 
 **Historial de ejemplo.** Para que «Resultados» no se vea vacío en la demo, el modo demo carga 4 semanas **sintéticas** de lotes retirados, acciones aprobadas y tiempos de carga. No simula ninguna mejora a propósito: no hay tendencia, porque eso sería inventar un resultado. La pantalla lo avisa en un recuadro y se quita desde `/demo`. En un local real (`MODO_PRUEBAS=0`) no se carga, y tampoco se usan los productos, ventas ni lotes de la demo: el local parte vacío con sus propios datos.
@@ -80,7 +81,7 @@ Una franja arriba de cada pantalla indica la fecha y el modo de la IA. En un loc
 - **Si la IA falla:** reintenta sola ante caídas pasajeras y ante el límite por minuto del plan gratis, esperando lo que indica Gemini (tope de 40 s). Si se acabó la cuota del día, no reintenta y lo dice.
 - **Nada se pierde al reiniciar:** lotes, lecturas pendientes, conteos, cierres y decisiones quedan en disco. Confirmar dos veces la misma foto no crea dos lotes.
 - **Archivos a prueba de cortes:** si se corta la luz a mitad de una escritura, la línea dañada se ignora y el tablero sigue funcionando; los archivos que se reescriben completos nunca quedan a medias.
-- **Pruebas automáticas** (`pytest`, 154 casos) en cada subida a GitHub, con Python 3.10 y 3.12.
+- **Pruebas automáticas** (`pytest`, 160 casos) en cada subida a GitHub, con Python 3.10 y 3.12.
 
 ## Seguridad
 La app se atacó a propósito (de forma local) y cada ataque que funcionó quedó corregido y con una prueba automática que lo repite (`tests/test_seguridad.py`):

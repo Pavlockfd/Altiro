@@ -23,10 +23,12 @@ nav a:hover, nav a.activa { color:#fff; }
 nav a.activa .ic { background:#fff; color:var(--ink); }   /* blanco, como el botón principal de la base */
 nav a:focus-visible { outline-color:#fff; outline-offset:-2px; }
 main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
-:is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo) > * { margin-left:calc(var(--lado) - 8px);
+:is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo, #modoRecibir, #modoVender) > * { margin-left:calc(var(--lado) - 8px);
                                                                        margin-right:calc(var(--lado) - 8px); }
+/* los dos modos de Recibir y vender no son una caja: sus hijos se ubican como hijos de la sección */
+:is(#modoRecibir, #modoVender):not([hidden]) { display:contents; }
 /* la tarea y la base de "Llegó mercadería" van de borde a borde */
-#vista-hoy > #guia, #vista-cargar > .barra-accion { margin-left:0; margin-right:0; }
+#vista-hoy > #guia, #modoRecibir > .barra-accion { margin-left:0; margin-right:0; }
 
 /* ================================================== Hoy: avance de la guía */
 .guia-resumen { padding:6px 8px 0; }
@@ -332,7 +334,13 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 /* ================================================== Mi local */
 .fila-campo { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
 .fila-campo .campo { flex:1 1 220px; }
-#vista-catalogo .card > label.btn { margin:4px 0; }
+/* Recibir y vender: dos modos en la misma pestaña */
+.modos { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin:4px 0 14px; border-radius:14px;
+         background:var(--fondo-suave); }
+.modos button { font:inherit; font-weight:600; min-height:44px; border:0; border-radius:11px; background:none;
+                color:var(--texto2); cursor:pointer; }
+.modos button[aria-selected="true"] { background:var(--ink); color:#fff; }
+.fila-campo .campo.campo-unidades { flex:0 1 110px; }#vista-catalogo .card > label.btn { margin:4px 0; }
 .venta-manual { margin-top:14px; border-top:1px solid var(--line-suave); padding-top:4px; }
 .venta-manual > * + * { margin-top:10px; }
 
@@ -342,6 +350,13 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
             border-bottom:1.5px solid var(--line); }
 .tabla td { text-align:left; padding:10px 6px; border-bottom:1px solid var(--line-suave); vertical-align:top; }
 .tabla .tag { font-size:13px; }
+/* Catálogo: el nombre abre los lotes del producto, cada uno con su vencimiento */
+.cat-producto { text-align:left; padding:0; }
+.cat-nlotes { display:block; color:var(--muted); }
+.cat-abierta td { border-bottom:0; }
+.cat-lotes > td { padding:0 0 12px 14px; }
+.cat-lotes .tabla { border-left:3px solid var(--line); }
+.cat-lotes .tabla td, .cat-lotes .tabla th { padding:6px 8px; }
 
 /* ================================================== Gráficos (colores de datos validados para daltonismo sobre
    blanco y #f4f4f4; nunca van solos: siempre leyenda, cifra o texto) */
@@ -473,12 +488,12 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 @media (prefers-reduced-motion: reduce) { .recorrido-foco, .recorrido-globo { transition:none; } }
 
 /* ================================================== tope del contenido de la base en pantallas anchas */
-#vista-hoy .base, #vista-cargar > .barra-accion { padding-right:max(var(--lado), calc(100% - var(--lado) - 720px)); }
+#vista-hoy .base, #modoRecibir > .barra-accion { padding-right:max(var(--lado), calc(100% - var(--lado) - 720px)); }
 /* "Llegó mercadería" usa la misma columna que la base */
-#vista-cargar > .pasos, #vista-cargar > #resultadoCarga { max-width:736px; }
+#modoRecibir > .pasos, #modoRecibir > #resultadoCarga { max-width:736px; }
 /* pantallas muy bajas (celular de lado): la base va a continuación del contenido */
 @media (max-height: 560px) {
-  #vista-hoy .base, #vista-cargar > .barra-accion { position:relative; bottom:auto; margin-top:20px; }
+  #vista-hoy .base, #modoRecibir > .barra-accion { position:relative; bottom:auto; margin-top:20px; }
   #vista-hoy .base:has(.pegatina) { margin-top:92px; }   /* espacio para la pegatina */
   #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:0; }
 }

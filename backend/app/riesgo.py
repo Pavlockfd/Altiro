@@ -86,12 +86,43 @@ SUPUESTO_ELASTICIDAD = ("Estimado: supone cuánto sube la venta con cada 1% de d
 # En un local real (MODO_PRUEBAS=0) no se cargan los datos del minimarket de ejemplo (productos, ventas, lotes y
 # clientes sintéticos): solo lo que carga el propio local.
 DEMO = os.getenv("MODO_PRUEBAS", "1") != "0"
+# Los CSV del minimarket de ejemplo están generados para este día. Al cargarlos se corren a la fecha real, así la demo
+# siempre se ve como si los datos fueran de hoy. Las pruebas automáticas apagan DEMO_A_HOY para usar el día fijo.
+DIA_BASE_DEMO = date(2026, 12, 4)
+DEMO_A_HOY = True
+
+
+def desfase_demo() -> timedelta:
+    """Cuánto se corren las fechas del minimarket de ejemplo para que su 'hoy' sea el día real."""
+    return date.today() - DIA_BASE_DEMO if DEMO_A_HOY else timedelta(0)
+
+
+def dia_demo() -> date:
+    """El 'hoy' del minimarket de ejemplo: el día real (o el día fijo de base, en las pruebas automáticas)."""
+    return DIA_BASE_DEMO + desfase_demo()
+
+
+def _correr_fechas(df: pd.DataFrame, columnas: tuple[str, ...]) -> pd.DataFrame:
+    corre = desfase_demo()
+    if not corre or df.empty:
+        return df
+    df = df.copy()
+    for c in columnas:
+        if c in df.columns:
+            f = pd.to_datetime(df[c], errors="coerce")
+            df[c] = (f + corre).dt.strftime("%Y-%m-%d").where(f.notna(), df[c])
+    if "dia_semana" in df.columns and "fecha" in columnas:
+        df["dia_semana"] = pd.to_datetime(df["fecha"]).dt.weekday
+    return df
 
 
 def cargar(data_dir: Path = DATA) -> dict[str, pd.DataFrame]:
     solo_columnas = data_dir == DATA and not DEMO
     d = {n: pd.read_csv(data_dir / f"{n}.csv", nrows=0 if solo_columnas else None)
          for n in ("productos", "ventas", "lotes", "clientes")}
+    if data_dir == DATA:   # minimarket de ejemplo: sus fechas pasan a ser relativas al día real
+        d["ventas"] = _correr_fechas(d["ventas"], ("fecha",))
+        d["lotes"] = _correr_fechas(d["lotes"], ("fecha_vencimiento", "fecha_stock"))
     if data_dir == DATA:   # catálogo completo (base + importado) y ventas reales cargadas por el local
         from . import catalogo, ventas
         d["productos"] = catalogo.cargar()
@@ -205,6 +236,15 @@ def analizar(hoy: date | None = None, data_dir: Path = DATA, config: dict | None
     lotes["stock"] = [int(round(stock.get(i, {}).get("stock", c))) for i, c in zip(lotes["lote_id"], lotes["cantidad"])]
     lotes = lotes[lotes["stock"] > 0]   # agotados según la venta estimada: no hay nada que hacer
 
+    # Lo ya vendido hoy salió del stock: no se cuenta otra vez dentro de la venta esperada de hoy
+    v = d["ventas"]
+    ya_hoy = (v[pd.to_datetime(v["fecha"]).dt.date == hoy].groupby("producto_id")["unidades"].sum().to_dict()
+              if len(v) else {})
+
+    def demanda_hasta(pid: str, vence: date) -> float:
+        total = venta_en_ventana(pron, pid, hoy, vence)
+        return max(0.0, total - min(float(ya_hoy.get(pid, 0.0)), venta_en_ventana(pron, pid, hoy, hoy)))
+
     def base(lote, p, dias, nivel, explicacion, **resto) -> LoteEnRiesgo:
         s = stock.get(lote.lote_id, {})
         return LoteEnRiesgo(
@@ -243,7 +283,7 @@ def analizar(hoy: date | None = None, data_dir: Path = DATA, config: dict | None
         consumido = 0.0   # FIFO: los lotes que vencen antes se venden primero
         for lote in grupo.sort_values("fecha_vencimiento").itertuples():
             dias = (lote.fecha_vencimiento - hoy).days
-            demanda_total = venta_en_ventana(pron, pid, hoy, lote.fecha_vencimiento)
+            demanda_total = demanda_hasta(pid, lote.fecha_vencimiento)
             disponible = max(0.0, demanda_total - consumido)
             vende = min(lote.stock, disponible)
             consumido += vende

@@ -355,6 +355,21 @@ def productos(q: str | None = None):
     return catalogo.listar(q)
 
 
+@app.get("/api/productos/vencimientos")
+def vencimientos(hoy: str | None = None):
+    """Por producto: sus lotes con stock, del que vence primero al último. `dias_restantes` y `fecha_vencimiento`
+    son los del primero (negativo si ya venció)."""
+    out: dict[str, dict] = {}
+    for l in _analizar(_hoy(hoy))["lotes"]:
+        out.setdefault(l["producto_id"], {"lotes": []})["lotes"].append(
+            {k: l[k] for k in ("lote_id", "fecha_vencimiento", "dias_restantes", "vence_en", "cantidad",
+                               "stock_origen", "nivel")})
+    for v in out.values():
+        v["lotes"].sort(key=lambda x: x["fecha_vencimiento"])
+        v["dias_restantes"], v["fecha_vencimiento"] = v["lotes"][0]["dias_restantes"], v["lotes"][0]["fecha_vencimiento"]
+    return out
+
+
 class ProductoNuevo(BaseModel):
     nombre: Texto
     categoria: Texto | None = None
@@ -431,6 +446,54 @@ def anotar_venta(v: VentaManual):
         return ventas.registrar(v.producto_id, v.unidades, fecha, dia)
     except ValueError as e:
         raise HTTPException(400, str(e) if isinstance(e, ventas.ErrorVentas) else "Fecha inválida.")
+
+
+class VentaCaja(BaseModel):
+    producto_id: Id
+    unidades: Annotated[float, Field(gt=0, le=ventas.MAX_UNIDADES_VENTA, allow_inf_nan=False)] = 1
+    hoy: Fecha | None = None
+
+
+class DeshacerVenta(BaseModel):
+    producto_id: Id
+    registrado: Annotated[str, StringConstraints(max_length=40)]
+    hoy: Fecha | None = None
+
+
+def _stock_producto(producto_id: str, dia: date) -> dict:
+    """Lo que queda del producto según AlTiro, sumando sus lotes con stock (los vencidos aparte)."""
+    lotes = [l for l in _analizar(dia)["lotes"] if l["producto_id"] == producto_id]
+    vigentes = [l for l in lotes if l["dias_restantes"] >= 0]
+    return {"stock": sum(l["cantidad"] for l in vigentes), "lotes": len(vigentes),
+            "vencidas": sum(l["cantidad"] for l in lotes if l["dias_restantes"] < 0)}
+
+
+@app.post("/api/ventas/caja")
+def vender(v: VentaCaja):
+    """Venta en el momento (manual o con código de barras): se suma a lo vendido hoy y baja el stock al tiro."""
+    dia = _hoy(v.hoy)
+    try:
+        fila = ventas.vender(v.producto_id, v.unidades, dia)
+    except ventas.ErrorVentas as e:
+        raise HTTPException(400, str(e))
+    return {**fila, "nombre": catalogo.obtener(v.producto_id)["nombre"], **_stock_producto(v.producto_id, dia)}
+
+
+@app.post("/api/ventas/caja/deshacer")
+def deshacer_venta(d: DeshacerVenta):
+    """Borra una venta en caja de hoy (por ejemplo, un código escaneado dos veces)."""
+    dia = _hoy(d.hoy)
+    if not ventas.deshacer(d.producto_id, d.registrado, dia):
+        raise HTTPException(404, "Esa venta ya no está (o no es de hoy).")
+    return {"ok": True, **_stock_producto(d.producto_id, dia)}
+
+
+@app.get("/api/ventas/hoy")
+def ventas_de_hoy(hoy: str | None = None):
+    """Ventas en caja de hoy, la más reciente primero, con el nombre del producto."""
+    dia = _hoy(hoy)
+    nombres = {p["producto_id"]: p["nombre"] for p in catalogo.listar()}
+    return [{**r, "nombre": nombres.get(r["producto_id"], r["producto_id"])} for r in ventas.de_hoy(dia)]
 
 
 @app.get("/api/ventas/resumen")
@@ -624,5 +687,15 @@ def descargar_catalogo_ejemplo():
 
 @app.get("/api/pruebas/ventas-ejemplo.csv", include_in_schema=False)
 def descargar_ventas_ejemplo():
+    """Planilla de la caja de ejemplo, con sus fechas corridas al día real (termina ayer, igual que la demo)."""
+    import re
+    from datetime import datetime
     _exigir_pruebas()
-    return FileResponse(pruebas.VENTAS_EJEMPLO, filename="ventas_caja_ejemplo.csv")
+    corre = riesgo.desfase_demo()
+
+    def mover(m: re.Match) -> str:
+        return (datetime.strptime(m.group(0), "%d-%m-%Y") + corre).strftime("%d-%m-%Y")
+
+    texto = re.sub(r"\b\d{2}-\d{2}-\d{4}\b", mover, pruebas.VENTAS_EJEMPLO.read_text(encoding="utf-8"))
+    return Response(texto.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="ventas_caja_ejemplo.csv"'})

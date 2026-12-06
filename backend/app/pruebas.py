@@ -15,7 +15,7 @@ from . import archivos, catalogo, decisiones, inventario, lecturas, llm, local, 
 ACTIVO = os.getenv("MODO_PRUEBAS", "1") != "0"
 CATALOGO_EJEMPLO = riesgo.DATA / "ejemplos" / "catalogo_almacen_ejemplo.xlsx"
 VENTAS_EJEMPLO = riesgo.DATA / "ejemplos" / "ventas_caja_ejemplo.csv"   # como la exporta una caja: una fila por boleta
-DIA_DEMO = date(2026, 12, 4)            # los datos de la demo están armados para este día
+DIA_DEMO = riesgo.DIA_BASE_DEMO         # día fijo de los CSV de ejemplo (la app los corre al día real)
 ORIGEN_HISTORIAL = "historial_ejemplo"  # marca de los lotes del historial de ejemplo (lote_id H0001…)
 
 # Respuestas simuladas de la IA. Las fechas se escriben relativas a la fecha de prueba ({+10} = 10 días después).
@@ -163,7 +163,8 @@ def quitar_historial() -> None:
         archivos.escribir_atomico(decisiones.ARCHIVO_DECISIONES, "".join(archivos.json_linea(r) for r in regs))
 
 
-def cargar_historial(hasta: date = DIA_DEMO, dias: int = 28) -> int:
+def cargar_historial(hasta: date | None = None, dias: int = 28) -> int:
+    hasta = hasta or riesgo.dia_demo()              # las 4 semanas anteriores al día real
     rng = random.Random(2026)                       # siempre el mismo historial
     prod = catalogo.cargar()
     perecibles = prod[prod["categoria"].isin(["Lácteos", "Panadería", "Fiambres", "Carnes", "Frutas y verduras",
