@@ -376,12 +376,6 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
          padding:7px 11px; border-radius:10px; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.18); }
 
 /* ================================================== pantallas más anchas */
-/* pantallas anchas: el estado de la tienda y la semana, lado a lado */
-@media (min-width: 800px) {
-  .hoy-abajo { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; align-items:start; }
-  .hoy-abajo > .plegables, .hoy-abajo > .nota { grid-column:1 / -1; }
-  .hoy-abajo .card { margin:0; }
-}
 /* pantallas bajas: la base se achica; si no cabe, deja de estar fija (si no, taparía la cifra de la tarea) */
 @media (max-width: 799px) and (max-height: 700px) {
   .base, .acc.recomendada { padding-top:16px; }
