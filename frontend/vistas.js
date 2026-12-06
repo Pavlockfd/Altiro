@@ -391,7 +391,6 @@ const Vistas = {
         <ol class="pasos-tarea">${pasos.map(x => `<li>${x}</li>`).join("")}</ol>
       </div>
       <div class="base">
-        <div class="base-texto"><p class="rec-titulo">Cuando termines</p></div>
         <div class="base-acciones">${botonPrincipal('data-accion="siguiente-tarea"', "Listo, siguiente tarea")}</div>
       </div>
     </article>`;
