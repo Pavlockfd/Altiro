@@ -602,17 +602,59 @@ $("#ventaGuardar").addEventListener("click", async () => {
 });
 
 // ================================================== RESULTADOS
+// Las cifras grandes de Resultados ($ botado, $ salvado) cuentan desde cero hasta su valor, con los gráficos.
+// Solo cambia lo que se ve: el texto final es el mismo que pintó la vista (y el lector de pantalla lee ese).
+const calmaRes = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cifraEnCero = el => el.textContent.replace(/[\d.]+/, "0");
+// la cifra queda en cero (guardando la final) hasta que se ve; así no aparece completa un instante antes de contar
+function prepararCifra(el) {
+  if (calmaRes() || !+el.textContent.replace(/\D/g, "")) return;
+  el.dataset.final = el.textContent;
+  el.setAttribute("aria-label", el.textContent);
+  el.textContent = cifraEnCero(el);
+}
+function contarCifra(el) {
+  const final = el.dataset.final;
+  if (!final) return;
+  const valor = +final.replace(/\D/g, "");
+  const formato = n => final.replace(/[\d.]+/, Math.round(n).toLocaleString("es-CL"));
+  const t0 = performance.now(), dur = 900;
+  (function paso(t) {
+    const k = Math.min(1, (t - t0) / dur), suave = 1 - Math.pow(1 - k, 3);
+    el.textContent = k < 1 ? formato(valor * suave) : final;
+    if (k < 1) requestAnimationFrame(paso);
+  })(t0);
+}
+
+// Cada gráfico y cada cifra grande de Resultados se anima cuando aparece en pantalla (al entrar o al bajar), no antes.
+let observadorRes;
+function animarAlVer() {
+  const piezas = [...document.querySelectorAll("#vista-resultados :is(.columnas, .barras-ord, .medidor, .heroe-valor)")];
+  const mostrar = el => { el.classList.add("visto"); if (el.matches(".heroe-valor")) contarCifra(el); };
+  observadorRes?.disconnect();
+  piezas.filter(el => el.matches(".heroe-valor")).forEach(prepararCifra);
+  if (!("IntersectionObserver" in window)) { piezas.forEach(mostrar); return; }
+  observadorRes = new IntersectionObserver(entradas => entradas.forEach(e => {
+    if (!e.isIntersecting) return;
+    mostrar(e.target);
+    observadorRes.unobserve(e.target);
+  }), { threshold:.6 });
+  piezas.forEach(el => observadorRes.observe(el));
+}
 async function pintarResultados() {
   try {
     const r = await api(`/api/resultados?hoy=${hoy()}&dias=${$("#resDias").value}`);
     $("#resHeroe").innerHTML = Vistas.resHeroe(r, +$("#resDias").value);
     $("#resGrafico").innerHTML = Vistas.resGraficoDias(r.serie);
+    $("#resSalvado").innerHTML = Vistas.resSalvado(r, +$("#resDias").value);
+    $("#resSalvadoTabla").innerHTML = Vistas.resSalvadoTabla(r.serie);
     $("#resGraficoCat").innerHTML = Vistas.resGraficoCategorias(r.por_categoria);
     $("#resKpis").innerHTML = Vistas.resKpis(r);
     $("#resSerie").innerHTML = Vistas.resSerie(r.serie);
     $("#resCategorias").innerHTML = Vistas.resCategorias(r.por_categoria);
     $("#resRetiros").innerHTML = Vistas.resRetiros(r.retiros);
     $("#resNotas").innerHTML = Vistas.resNotas(r.notas);
+    animarAlVer();
   } catch (err) { $("#resKpis").innerHTML = Vistas.mensaje("error", esc(err.message)); }
 }
 $("#resDias").addEventListener("change", pintarResultados);

@@ -153,8 +153,12 @@ iluminar nada. Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`, `.rc
 - La pegatina de oferta es amarilla (`--pegatina`) y su letra se mide con `--peg`, para no cruzar el punteado.
 - El logo es `/static/marca/logo.svg`, sin deformar, a 32 px de alto y con `alt="AlTiro"`. En `/entrar` va incrustado,
   porque esa página se abre sin sesión.
-- Portada «Prueba la demo» (`#portada`, `#portadaEntrar` = el logo, que es el botón para entrar), con su lógica en
-  `portada.js`, que va justo después de ella. Se muestra una vez por sesión del navegador y no con `?recorrido=1`.
+- Portada (`#portada`; `#portadaEntrar` = el logo y `#portadaBoton` = «Entrar», los dos entran), con su lógica en
+  `portada.js`, que va justo después de ella, y sus estilos en `portada.css`. Se muestra una vez por sesión del
+  navegador y no con `?recorrido=1`. Al entrar, el logo vuela a la cabecera. La letra redondeada (Nunito, SIL OFL)
+  está en `fuentes/` y se usa solo en la portada.
 - En PC (≥ 1024 px) el panel de la decisión va plegado abajo a la derecha: `#panelAsa` lo abre y lo cierra.
 - En celular, «Te recomiendo» se puede bajar: `.base-asa` (`data-accion="plegar-base"`) o deslizar hacia abajo pone
   `body.base-plegada` y deja solo `.rec-corto`; tocarla o deslizar hacia arriba la sube. Se recuerda en la sesión.
+- Resultados: los gráficos crecen y las cifras grandes cuentan hasta su valor cuando aparecen en pantalla (app.js,
+  `animarAlVer`). Las columnas y barras llevan `--i` (su orden) para la cascada. Sin movimiento si el sistema lo pide.

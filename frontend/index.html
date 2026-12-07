@@ -10,17 +10,25 @@
 <title>AlTiro · perecibles que se venden a tiempo</title>
 <link rel="stylesheet" href="/static/comun.css">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/portada.css">
 </head>
 <body>
-<!-- Portada para quien llega (por ejemplo, el jurado): el logo es el botón para entrar. Se muestra una vez por
-     sesión del navegador; portada.js va justo aquí para quitarla antes de pintar si ya se vio. -->
-<div id="portada" class="portada" role="dialog" aria-modal="true" aria-labelledby="portadaTitulo">
+<!-- Portada para quien llega (por ejemplo, el jurado): el logo llega rápido y, al tocarlo o con "Entrar", vuela a la
+     cabecera. Se muestra una vez por sesión del navegador; portada.js va justo aquí para quitarla antes de pintar
+     si ya se vio. Estilos en portada.css. -->
+<div id="portada" class="portada" role="dialog" aria-modal="true" aria-labelledby="portadaTitulo" tabindex="-1">
   <div class="portada-centro">
-    <p class="portada-titulo" id="portadaTitulo">Prueba la demo</p>
-    <button type="button" class="portada-logo" id="portadaEntrar" aria-label="Entrar a la demo de AlTiro">
-      <img src="/static/marca/logo.svg" alt="" width="420" height="110">
-    </button>
-    <p class="portada-ayuda" aria-hidden="true">Toca el logo para entrar</p>
+    <p class="portada-sobre">Demo</p>
+    <div class="portada-escena">
+      <span class="portada-estela"></span><span class="portada-estela"></span><span class="portada-estela"></span>
+      <button type="button" class="portada-logo" id="portadaEntrar" aria-label="Entrar a la demo de AlTiro">
+        <span class="portada-vuelo"><img src="/static/marca/logo.svg" alt="" width="420" height="110"></span>
+      </button>
+    </div>
+    <p class="portada-titulo" id="portadaTitulo">Vende antes de que venza.</p>
+    <svg class="portada-rayas" viewBox="0 0 46 12" aria-hidden="true"><rect x="0" y="0" width="46" height="4.5" rx="2.25" fill="#79cb58"/><rect x="8" y="7.5" width="30" height="4.5" rx="2.25" fill="#037248"/></svg>
+    <button type="button" class="btn portada-entrar" id="portadaBoton">Entrar<svg width="20" height="20" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
 </div>
 <script src="/static/portada.js"></script>
@@ -192,6 +200,11 @@
       <h3 class="graf-titulo">Lo botado, día a día</h3>
       <div id="resGrafico"></div>
       <details><summary>Ver como tabla</summary><div id="resSerie"></div></details>
+    </div>
+    <!-- lo que AlTiro ayudó a salvar (estimado al aprobar cada acción) -->
+    <div class="card res-salvado">
+      <div id="resSalvado"></div>
+      <details><summary>Ver como tabla</summary><div id="resSalvadoTabla"></div></details>
     </div>
     <div class="card">
       <h3>Lo que está en juego hoy</h3>

@@ -63,6 +63,10 @@ const pegatina = a => (["descuento", "pack"].includes(a.tipo) && a.descuento)
   ? `<span class="pegatina" aria-hidden="true"><b>−${Math.round(a.descuento * 100)}%</b><span>${a.tipo === "pack" ? "en pack" : "solo estas"}</span></span>`
   : "";
 
+// rótulo de cada columna de un gráfico por día: con muchos días, uno por semana y el último (si no, se pisan)
+const etiquetaDia = n => (d, i) => n <= 14 ? (i === 0 || i === n - 1 ? fechaCorta(d.fecha) : new Date(d.fecha + "T12:00").getDate())
+  : i === 0 || i === n - 1 ? fechaCorta(d.fecha) : i % 7 === 0 && n - 1 - i >= 3 ? new Date(d.fecha + "T12:00").getDate() : "";
+
 const Vistas = {
   // ---------------------------------------------------------------- comunes
   mensaje: (tipo, html) => `<div class="${tipo}">${html}</div>`,          // tipo: ok | info | alerta | error
@@ -152,15 +156,16 @@ const Vistas = {
   estadoTienda: c => {
     const total = c.vencido + c.rojo + c.amarillo + c.verde;
     if (!total) return "";
-    const nombre = { vencido:["para retirar", "para retirar"], rojo:["urgente", "urgentes"],
-                     amarillo:["atención", "atención"], verde:["bien", "bien"] };
+    // cada palabra con mayúscula inicial: son rótulos cortos, como los de un tablero
+    const nombre = { vencido:["Para Retirar", "Para Retirar"], rojo:["Urgente", "Urgentes"],
+                     amarillo:["Atención", "Atención"], verde:["Bien", "Bien"] };
     const partes = ["vencido", "rojo", "amarillo", "verde"].filter(k => c[k]);
     return `<section class="card estado-tienda" aria-label="Estado de tu tienda">
-      <h3 class="et-titulo">Tu tienda <span>· ${pl(total, "lote", "lotes")}</span></h3>
+      <h3 class="et-titulo">Tu Tienda <span>· ${pl(total, "Lote", "Lotes")}</span></h3>
       <div class="et-barra" aria-hidden="true">${partes.map(k => `<i class="et-${k}" style="flex-grow:${c[k]}"></i>`).join("")}</div>
       <ul class="et-cuentas">${partes.map(k => {
         const texto = nombre[k][c[k] === 1 ? 0 : 1];
-        return `<li tabindex="0" data-tip="${pl(c[k], "lote", "lotes")}: ${texto}"><b>${c[k]}</b><span>${ICONO[k]}${texto}</span></li>`;
+        return `<li tabindex="0" data-tip="${pl(c[k], "lote", "lotes")}: ${texto.toLowerCase()}"><b>${c[k]}</b><span>${ICONO[k]}${texto}</span></li>`;
       }).join("")}</ul>
     </section>`;
   },
@@ -171,19 +176,19 @@ const Vistas = {
     const max = Math.max(1, ...d.map(x => x.valor));
     const mayor = d.reduce((m, x) => (x.valor > m.valor ? x : m), d[0] || { valor:0 });
     return `<div class="columnas ${clase}" role="img" aria-label="${d.map(x => `${esc(x.leer ?? x.etiqueta)}: ${esc(formato(x.valor))}`).join(", ")}">
-      ${d.map(x => `<button type="button" class="col ${x.destacada ? "destacada" : ""}" ${x.id ? `data-accion="ver-dia" data-id="${esc(x.id)}"` : ""}
+      ${d.map((x, i) => `<button type="button" class="col ${x.destacada ? "destacada" : ""}" ${x.id ? `data-accion="ver-dia" data-id="${esc(x.id)}"` : ""}
           data-tip="${esc(x.tip || `${x.leer ?? x.etiqueta}: ${formato(x.valor)}`)}">
           <span class="col-valor ${x.valor ? "" : "cero"}">${todas || (x.valor && x === mayor) ? esc(corto(x.valor)) : ""}</span>
-          ${x.valor ? `<span class="col-barra" style="height:${Math.max(4, Math.round(100 * x.valor / max))}%"></span>` : ""}
+          ${x.valor ? `<span class="col-barra" style="height:${Math.max(4, Math.round(100 * x.valor / max))}%;--i:${i}"></span>` : ""}
           <span class="col-etq">${esc(x.etiqueta)}</span></button>`).join("")}</div>`;
   },
 
   // Barras horizontales ordenadas (nombre · barra · cifra), una sola serie.
   barrasOrdenadas: (d, formato = v => v) => {
     const max = Math.max(1, ...d.map(x => x.valor));
-    return `<div class="barras-ord">${d.map(x => `<div class="bo-fila" tabindex="0" data-tip="${esc(x.tip || `${x.nombre}: ${formato(x.valor)}`)}">
+    return `<div class="barras-ord">${d.map((x, i) => `<div class="bo-fila" tabindex="0" data-tip="${esc(x.tip || `${x.nombre}: ${formato(x.valor)}`)}">
         <span class="bo-nombre">${esc(x.nombre)}</span>
-        <span class="bo-pista"><span class="bo-barra" style="width:${Math.max(2, Math.round(100 * x.valor / max))}%"></span></span>
+        <span class="bo-pista"><span class="bo-barra" style="width:${Math.max(2, Math.round(100 * x.valor / max))}%;--i:${i}"></span></span>
         <span class="bo-cifra">${esc(formato(x.valor))}</span></div>`).join("")}</div>`;
   },
 
@@ -235,15 +240,41 @@ const Vistas = {
   resGraficoDias: serie => {
     if (!serie.some(d => d.costo_botado))
       return `<p class="vacio">Aún no hay retiros en este período. Cuando retires un producto vencido desde «Hoy», aparece aquí.</p>`;
-    const n = serie.length, max = Math.max(...serie.map(d => d.costo_botado));
-    // con muchos días, se rotula uno por semana y el último (si no, los números se pisan)
-    const etiqueta = (d, i) => n <= 14 ? (i === 0 || i === n - 1 ? fechaCorta(d.fecha) : new Date(d.fecha + "T12:00").getDate())
-      : i === 0 || i === n - 1 ? fechaCorta(d.fecha) : i % 7 === 0 && n - 1 - i >= 3 ? new Date(d.fecha + "T12:00").getDate() : "";
+    const max = Math.max(...serie.map(d => d.costo_botado)), etiqueta = etiquetaDia(serie.length);
     return `<p class="graf-max">máx. ${clp(max)}</p>` +
       Vistas.columnas(serie.map((d, i) => ({ etiqueta:etiqueta(d, i), leer:fechaLarga(d.fecha), valor:d.costo_botado,
         tip:`${fechaLarga(d.fecha)}: ${clp(d.costo_botado)} botado (${d.botadas} u.${d.botadas_automaticas
           ? `, ${d.botadas_automaticas} vencidas sin retirar` : ""}) · ${d.acciones_aprobadas} acciones` })),
         { formato:clp, todas:false, clase:"densas rojo" });
+  },
+  // Lo que AlTiro ayudó a salvar: lo que el motor estimó al aprobar cada acción (no es lo medido; lo medido es lo botado)
+  resSalvado: (r, dias) => {
+    const a = r.acciones;
+    if (!a.aprobadas || !a.merma_evitada_estimada)
+      return `<p class="vacio">Aún no apruebas acciones en este período. Cuando apruebes un descuento, un pack o un aviso
+        en «Hoy», lo que evitas botar aparece aquí.</p>`;
+    const serie = r.serie, max = Math.max(...serie.map(d => d.merma_evitada)), etiqueta = etiquetaDia(serie.length);
+    return `<div class="heroe heroe-salvado">
+        <span class="heroe-etq">Evitaste botar en ${dias === 7 ? "los últimos 7 días" : "las últimas 4 semanas"}</span>
+        <span class="heroe-valor">${clp(a.merma_evitada_estimada)}</span>
+        <span class="heroe-sub">${pl(a.aprobadas, "acción aprobada", "acciones aprobadas")}${a.ganancia_neta_estimada > 0
+          ? ` · <b>${clp(a.ganancia_neta_estimada)} más en caja</b> que sin hacer nada` : ""}</span>
+      </div>
+      <h3 class="graf-titulo">Lo salvado, día a día</h3>
+      <p class="graf-max">máx. ${clp(max)}</p>` +
+      Vistas.columnas(serie.map((d, i) => ({ etiqueta:etiqueta(d, i), leer:fechaLarga(d.fecha), valor:d.merma_evitada,
+        tip:`${fechaLarga(d.fecha)}: ${clp(d.merma_evitada)} evitado · ${pl(d.acciones_aprobadas, "acción", "acciones")}` })),
+        { formato:clp, todas:false, clase:"densas verde" }) +
+      `<p class="leido graf-nota">Estimado por AlTiro al aprobar cada acción, con las ventas de cada producto. Lo medido es
+        lo botado, más arriba.</p>`;
+  },
+  resSalvadoTabla: serie => {
+    const dias = serie.filter(d => d.acciones_aprobadas);
+    if (!dias.length) return `<p class="vacio">Sin acciones aprobadas en este período.</p>`;
+    return `<div class="tabla-scroll"><table class="tabla"><thead><tr><th>Día</th><th>Acciones</th><th>Evitado</th>
+      <th>Más en caja</th></tr></thead><tbody>${dias.map(d => `<tr><td>${esc(fechaLarga(d.fecha))}</td>
+      <td>${d.acciones_aprobadas}</td><td>${clp(d.merma_evitada)}</td><td>${clp(d.ganancia_neta)}</td></tr>`).join("")}
+      </tbody></table></div>`;
   },
   resGraficoCategorias: cats => cats.some(g => g.costo_botado)
     ? Vistas.barrasOrdenadas([...cats].filter(g => g.costo_botado).sort((a, b) => b.costo_botado - a.costo_botado)

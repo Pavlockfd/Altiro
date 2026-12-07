@@ -1,0 +1,91 @@
+/* PORTADA (portada.js): la primera pantalla de la demo. Una vez por sesión del navegador.
+   Al abrir: la hoja del logo llega rápido desde la izquierda con estelas verdes (las rayas de velocidad del logo),
+   se revela "AlTiro" y después aparecen la frase y el botón. Al tocar el logo o "Entrar": las estelas salen
+   disparadas, el logo vuela a su lugar en la cabecera y la app aparece detrás. Fondo blanco neutro.
+   Letra redondeada (Nunito, licencia SIL OFL en fuentes/OFL.txt) solo aquí, para que combine con el logo. */
+@font-face { font-family:"Nunito AlTiro"; font-style:normal; font-weight:600 900; font-display:swap;
+             src:url("/static/fuentes/nunito-latin.woff2") format("woff2"); }
+
+.con-portada, .con-portada body { overflow:hidden; }
+/* mientras el logo vuela, el de la cabecera se oculta: el de la portada aterriza justo encima */
+.portada-volando header .logo-img { visibility:hidden; }
+
+.portada { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:24px; background:#fff;
+           --redonda:"Nunito AlTiro", var(--fuente); overflow:hidden; transition:background-color .45s ease; }
+.portada:focus { outline:none; }
+.portada-centro { display:flex; flex-direction:column; align-items:center; text-align:center; width:min(100%, 520px); }
+
+/* 1) arriba: qué es esto */
+.portada-sobre { margin:0 0 clamp(18px, 3.5vh, 28px); font-size:12.5px; font-weight:700; letter-spacing:.16em;
+                 text-transform:uppercase; color:var(--marca); }
+/* 2) el logo, que también es botón */
+.portada-escena { position:relative; width:min(78vw, 420px); }
+.portada-logo { display:block; width:100%; padding:0; border:0; background:none; cursor:pointer; border-radius:20px;
+                -webkit-tap-highlight-color:transparent; }
+.portada-logo:focus-visible { outline:3px solid var(--marca); outline-offset:10px; }
+.portada-vuelo { display:block; transform-origin:0 0; }
+.portada-logo img { display:block; width:100%; height:auto; opacity:0; clip-path:inset(0 71% 0 0);
+                    transform:translateX(35.5%); transform-origin:30% 50%;
+                    animation:portada-llega .5s cubic-bezier(.15,.85,.25,1.15) .05s forwards,
+                              portada-revela .38s cubic-bezier(.7,0,.2,1) .62s forwards,
+                              portada-late 3.2s ease-in-out 2.4s infinite; }
+@keyframes portada-llega {
+  0%   { opacity:0; transform:translateX(calc(35.5% - 70vw)) skewX(-18deg) scaleX(1.45); }
+  55%  { opacity:1; transform:translateX(calc(35.5% + 2%)) skewX(6deg) scaleX(.94); }
+  100% { opacity:1; transform:translateX(35.5%); } }
+@keyframes portada-revela { from { opacity:1; clip-path:inset(0 71% 0 0); transform:translateX(35.5%); }
+                            to   { opacity:1; clip-path:inset(0 0 0 0);   transform:translateX(0); } }
+/* latido suave mientras se espera: invita a tocar */
+@keyframes portada-late { 0%, 76%, 100% { opacity:1; clip-path:inset(0); transform:scale(1); }
+                          84% { opacity:1; clip-path:inset(0); transform:scale(1.03); }
+                          92% { opacity:1; clip-path:inset(0); transform:scale(.995); } }
+/* estelas: rayas verdes que llegan desde la izquierda y se recogen detrás de la hoja */
+.portada-estela { position:absolute; right:64.5%; height:4px; border-radius:2px; width:42vw; transform-origin:100% 50%;
+                  background:linear-gradient(90deg, rgba(121,203,88,0), var(--marca-acento)); opacity:0;
+                  pointer-events:none; animation:portada-estela .62s cubic-bezier(.2,.8,.3,1) forwards; }
+.portada-estela:nth-of-type(1) { top:34%; }
+.portada-estela:nth-of-type(2) { top:47%; width:56vw; height:5px; animation-delay:.04s;
+                                 background:linear-gradient(90deg, rgba(3,114,72,0), var(--marca)); }
+.portada-estela:nth-of-type(3) { top:60%; width:34vw; animation-delay:.09s; }
+@keyframes portada-estela { 0%   { opacity:0; transform:translateX(-60vw) scaleX(1); }
+                            35%  { opacity:1; }
+                            60%  { opacity:.9; transform:translateX(0) scaleX(1); }
+                            100% { opacity:0; transform:translateX(0) scaleX(0); } }
+
+/* 3) la frase, subrayada con las dos rayas de velocidad del logo */
+.portada-titulo { margin:clamp(22px, 4vh, 34px) 0 0; font-family:var(--redonda); font-weight:800; line-height:1.15;
+                  letter-spacing:-.01em; font-size:clamp(24px, 6.4vw, 34px); color:var(--ink); }
+.portada-rayas { display:block; margin:12px auto 0; width:46px; height:12px; }
+/* 4) el botón para entrar y el pie */
+.portada-entrar { margin-top:clamp(22px, 4vh, 32px); min-width:200px; min-height:54px; padding:0 26px; border-radius:16px;
+                  font-family:var(--redonda); font-size:17px; font-weight:800; gap:10px; }
+.portada-entrar svg { transition:transform .2s ease; }
+.portada-entrar:hover svg { transform:translateX(3px); }
+/* el texto aparece después del logo, uno tras otro */
+.portada-sobre, .portada-titulo, .portada-rayas, .portada-entrar {
+  opacity:0; animation:portada-sube .45s cubic-bezier(.2,.8,.2,1) forwards; }
+.portada-sobre { animation-delay:.95s; } .portada-titulo { animation-delay:1.05s; } .portada-rayas { animation-delay:1.15s; }
+.portada-entrar { animation-delay:1.25s; }
+@keyframes portada-sube { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.portada-rayas { animation-name:portada-rayas; }
+@keyframes portada-rayas { from { opacity:0; transform:scaleX(0); } to { opacity:1; transform:none; } }
+
+/* al entrar: el texto se va rápido, las estelas salen hacia la derecha y el logo vuela a la cabecera */
+.portada.saliendo { background-color:rgba(255,255,255,0); pointer-events:none; }
+.portada.saliendo :is(.portada-sobre, .portada-titulo, .portada-rayas, .portada-entrar) {
+  animation:portada-se-va .2s ease forwards; }
+@keyframes portada-se-va { from { opacity:1; } to { opacity:0; transform:translateY(-6px); } }
+.portada.saliendo .portada-vuelo { transition:transform .55s cubic-bezier(.75,0,.2,1); }
+.portada.saliendo .portada-estela { left:60%; right:auto; transform-origin:0 50%;
+  animation:portada-dispara .45s cubic-bezier(.5,0,.2,1) forwards; }
+.portada.saliendo .portada-estela:nth-of-type(2) { animation-delay:.03s; }
+.portada.saliendo .portada-estela:nth-of-type(3) { animation-delay:.06s; }
+@keyframes portada-dispara { 0% { opacity:1; transform:translateX(0) scaleX(.2); }
+                             100% { opacity:0; transform:translateX(70vw) scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .portada-logo img { animation:none; opacity:1; clip-path:none; transform:none; }
+  .portada-estela { display:none; }
+  .portada-sobre, .portada-titulo, .portada-rayas, .portada-entrar { animation:none; opacity:1; }
+  .portada.saliendo .portada-vuelo { transition:none; }
+}

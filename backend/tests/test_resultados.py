@@ -102,3 +102,18 @@ def test_tiempo_de_carga(cliente):
     c = cliente.get(f"/api/resultados?hoy={HOY}").json()["carga"]
     assert (c["lotes"], c["mediana_segundos"], c["mas_lento_segundos"]) == (3, 18.0, 30.0)
     assert c["a_mano"]["lotes"] == 3 and c["con_foto"]["lotes"] == 0
+
+
+def test_lo_evitado_por_dia_suma_lo_mismo_que_el_total(cliente):
+    """El gráfico de lo salvado usa la serie por día: al aprobar un descuento, lo evitado aparece ese día
+    y cuadra con el total estimado de las acciones aprobadas."""
+    r = cliente.get(f"/api/riesgo?hoy={HOY}").json()
+    lote = next(l for l in r["lotes"] if any(a["tipo"] == "descuento" and a.get("merma_evitada") for a in l["acciones"]))
+    d = cliente.post("/api/decisiones", json={"lote_id": lote["lote_id"], "accion_tipo": "descuento",
+                                              "decision": "aprobada", "hoy": HOY})
+    assert d.status_code == 200, d.text
+    r = cliente.get("/api/resultados", params={"hoy": HOY, "dias": 28}).json()
+    a, hoy = r["acciones"], r["serie"][-1]
+    assert a["aprobadas"] == 1 and hoy["fecha"] == HOY and hoy["merma_evitada"] > 0
+    assert sum(d["merma_evitada"] for d in r["serie"]) == a["merma_evitada_estimada"] == hoy["merma_evitada"]
+    assert sum(d["ganancia_neta"] for d in r["serie"]) == a["ganancia_neta_estimada"]

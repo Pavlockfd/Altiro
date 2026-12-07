@@ -123,7 +123,12 @@ def calcular(hoy: date, dias: int = 28, analisis: dict | None = None) -> dict:
         serie.append({"fecha": f, "botadas": sum(x["botadas"] for x in r), "donadas": sum(x["donadas"] for x in r),
                       "costo_botado": sum(x["costo_botado"] or 0 for x in r),
                       "botadas_automaticas": sum(x["botadas"] for x in r if x["automatico"]),
-                      "acciones_aprobadas": sum(1 for x in aprobadas if x.get("hoy") == f)})
+                      "acciones_aprobadas": sum(1 for x in aprobadas if x.get("hoy") == f),
+                      # lo que el motor estimó al aprobar las acciones de ese día (no es lo medido)
+                      "merma_evitada": sum((x.get("estimado") or {}).get("merma_evitada", 0)
+                                           for x in aprobadas if x.get("hoy") == f),
+                      "ganancia_neta": sum((x.get("estimado") or {}).get("ganancia_neta", 0)
+                                           for x in aprobadas if x.get("hoy") == f)})
 
     por_categoria: dict[str, dict] = {}
     for x in retiros:
