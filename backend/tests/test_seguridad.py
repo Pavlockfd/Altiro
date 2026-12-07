@@ -62,6 +62,16 @@ def test_localhost_e_ip_se_aceptan(cliente):
         assert cliente.get("/api/salud", headers={"host": host}).status_code == 200, host
 
 
+def test_hosting_chequeo_de_salud_y_nombre_escrito_de_cualquier_forma(cliente, monkeypatch):
+    """El chequeo interno del hosting entra con cualquier nombre, pero solo a /api/salud."""
+    assert cliente.get("/api/salud", headers={"host": "interno.render:10000"}).status_code == 200
+    assert cliente.get("/api/riesgo", headers={"host": "interno.render:10000"}).status_code == 400
+    for escrito in ("https://altiro-x.onrender.com/", " altiro-x.onrender.com:443 ", "ALTIRO-X.onrender.com"):
+        assert seguridad._nombre_host(escrito) == "altiro-x.onrender.com", escrito
+    monkeypatch.setattr(seguridad, "HOSTS", {"altiro-x.onrender.com"})
+    assert cliente.get(f"/api/riesgo?hoy={HOY}", headers={"host": "altiro-x.onrender.com:10000"}).status_code == 200
+
+
 @pytest.mark.parametrize("cab", [{"origin": "https://atacante.example"}, {"origin": "null"},
                                  {"sec-fetch-site": "cross-site"}])
 def test_otro_sitio_no_puede_modificar_datos(cliente, cab):

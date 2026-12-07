@@ -17,13 +17,24 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import logging
 import os
 import time
 from collections import deque
 from urllib.parse import urlsplit
 
 CLAVE = os.getenv("ALTIRO_CLAVE", "")
-HOSTS = {h.strip().lower() for h in os.getenv("ALTIRO_HOSTS", "").split(",") if h.strip()}
+def _nombre_host(h: str) -> str:
+    """«https://altiro.onrender.com/» o «altiro.onrender.com:443» → «altiro.onrender.com» (perdona cómo se escriba)."""
+    h = h.strip().lower()
+    h = h.split("://", 1)[-1].split("/", 1)[0]
+    return h.rsplit(":", 1)[0] if not h.startswith("[") else h
+
+
+# Render da el nombre público en RENDER_EXTERNAL_HOSTNAME: se acepta solo, sin tener que copiarlo a ALTIRO_HOSTS
+HOSTS = {_nombre_host(h) for h in (os.getenv("ALTIRO_HOSTS", "") + "," + os.getenv("RENDER_EXTERNAL_HOSTNAME", ""))
+         .split(",") if h.strip()}
+_HOSTS_AVISADOS: set[str] = set()   # cada dirección rechazada se anota una vez en el registro
 DETRAS_DE_PROXY = os.getenv("ALTIRO_PROXY", "0") == "1"   # solo si un proxy propio (HTTPS) pone X-Forwarded-*
 COOKIE = "altiro_sesion"
 DURACION_SESION = 12 * 3600
@@ -193,8 +204,12 @@ class Barrera:
         cab = _cabeceras(scope)
         ruta, metodo = scope["path"], scope["method"]
 
-        # 1. Host conocido
-        if not _host_permitido(cab.get("host", "")):
+        # 1. Host conocido (salvo /api/salud, que solo dice «estoy vivo»: la usa el chequeo interno del hosting)
+        if not _host_permitido(cab.get("host", "")) and not (ruta == "/api/salud" and metodo in ("GET", "HEAD")):
+            if cab.get("host", "") not in _HOSTS_AVISADOS and len(_HOSTS_AVISADOS) < 20:
+                _HOSTS_AVISADOS.add(cab.get("host", ""))
+                logging.getLogger("altiro").warning("Dirección rechazada: %r (agrégala a ALTIRO_HOSTS si es la tuya)",
+                                                    cab.get("host", "")[:100])
             return await _responder(send, 400, "Dirección no reconocida. Agrega este nombre a ALTIRO_HOSTS.")
 
         # 2. Mismo origen para todo lo que cambia datos
