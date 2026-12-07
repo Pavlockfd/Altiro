@@ -754,7 +754,7 @@ const Vistas = {
     <div class="selector">
       <div class="sel-elegido js-elegido" hidden></div>
       <div class="sel-buscar selector js-buscar">
-        <label class="btn btn-sec btn-ancho">${ICONO.codigo}Escanear código de barras
+        <label class="btn btn-sec btn-ancho js-escanear">${ICONO.codigo}Escanear código de barras
           <input type="file" accept="image/*" capture="environment" class="js-foto-codigo" hidden></label>
         <div class="sel-estado leido js-estado" aria-live="polite"></div>
         <div class="separador">o</div>

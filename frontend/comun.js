@@ -105,7 +105,8 @@ const VIA_TEXTO = { codigo:"por código de barras", lista:"elegido de la lista",
 
 // ------------------------------------------------ selector de producto
 // Tres caminos, en el orden en que los usaría alguien con el producto en la mano:
-//   1. escanear el código de barras (lector local; si falla, la IA lee los dígitos)
+//   1. escanear el código de barras: en vivo con la cámara (escaner.js) o con una foto (lector del servidor; si
+//      falla, la IA lee los dígitos)
 //   2. buscar por nombre (los usados recientemente aparecen primero)
 //   3. agregarlo si no está en la lista
 // La apariencia está en Vistas.selector / opcionesProducto / productoElegido; aquí solo el comportamiento.
@@ -143,28 +144,45 @@ function selectorProducto(contenedor, opciones = {}) {
     if (b.dataset.accion === "agregar-producto") agregar();
   });
 
-  el(".js-foto-codigo").addEventListener("change", async e => {
-    const archivo = e.target.files[0];
-    e.target.value = "";
-    if (!archivo) return;
+  // Lo que responde el servidor por un código (leído en vivo o en una foto): elige el producto, o propone agregarlo
+  async function porCodigo(r) {
+    const estado = el(".js-estado");
+    if (r.producto) {
+      estado.textContent = "";
+      await Catalogo.cargar(true);
+      elegir(Catalogo.porId(r.producto.producto_id) || r.producto, "codigo");
+    } else if (r.codigo) {
+      estado.innerHTML = Vistas.codigoDesconocido(r.codigo, r.sugerencia_externa);
+      el(".js-nuevo").open = true;
+      el(".js-n-cod").value = r.codigo;
+      el(".js-n-nombre").value = r.sugerencia_externa?.nombre || "";
+      if (r.sugerencia_externa) el(".js-n-cat").value = r.sugerencia_externa.categoria_sugerida;
+      el(".js-n-nombre").focus();
+    } else {
+      estado.textContent = "No se pudo leer el código. Acércate, evita reflejos y vuelve a intentar, o búscalo por nombre.";
+    }
+  }
+  async function fotoCodigo(archivo) {
     const estado = el(".js-estado");
     estado.textContent = "Leyendo el código…";
-    try {
-      const r = await enviarFoto("/api/codigo-barras", archivo);
-      if (r.producto) {
-        await Catalogo.cargar(true);
-        elegir(Catalogo.porId(r.producto.producto_id) || r.producto, "codigo");
-      } else if (r.codigo) {
-        estado.innerHTML = Vistas.codigoDesconocido(r.codigo, r.sugerencia_externa);
-        el(".js-nuevo").open = true;
-        el(".js-n-cod").value = r.codigo;
-        el(".js-n-nombre").value = r.sugerencia_externa?.nombre || "";
-        if (r.sugerencia_externa) el(".js-n-cat").value = r.sugerencia_externa.categoria_sugerida;
-        el(".js-n-nombre").focus();
-      } else {
-        estado.textContent = "No se pudo leer el código. Acércate, evita reflejos y vuelve a intentar, o búscalo por nombre.";
-      }
-    } catch (err) { estado.textContent = err.message; }
+    try { await porCodigo(await enviarFoto("/api/codigo-barras", archivo)); } catch (err) { estado.textContent = err.message; }
+  }
+  async function codigoEnVivo(codigo) {
+    const estado = el(".js-estado");
+    estado.textContent = `Código ${codigo}: buscando el producto…`;
+    try { await porCodigo(await api(`/api/codigo-barras/${encodeURIComponent(codigo)}`)); } catch (err) { estado.textContent = err.message; }
+  }
+
+  // "Escanear": con cámara en vivo (si la página y el navegador lo permiten) o, si no, con una foto como siempre
+  el(".js-escanear").addEventListener("click", e => {
+    if (typeof Escaner === "undefined" || !Escaner.disponible()) return;     // sigue el camino de la foto
+    e.preventDefault();
+    Escaner.abrir({ alCodigo:codigoEnVivo, alFoto:fotoCodigo });
+  });
+  el(".js-foto-codigo").addEventListener("change", e => {
+    const archivo = e.target.files[0];
+    e.target.value = "";
+    if (archivo) fotoCodigo(archivo);
   });
 
   async function agregar() {

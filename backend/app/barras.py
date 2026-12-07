@@ -87,3 +87,10 @@ def identificar(imagen: bytes, media_type: str = "image/jpeg", usar_ia: bool = T
     producto = catalogo.buscar_por_codigo(codigo)
     return {"codigo": codigo, "origen": origen, "producto": producto,
             "sugerencia_externa": None if producto else buscar_externo(codigo)}
+
+
+def por_codigo(codigo: str) -> dict:
+    """Código ya leído en el celular (cámara en vivo) -> producto del catálogo. Misma respuesta que `identificar`."""
+    producto = catalogo.buscar_por_codigo(codigo)
+    return {"codigo": codigo, "origen": "camara", "producto": producto,
+            "sugerencia_externa": None if producto else buscar_externo(codigo)}

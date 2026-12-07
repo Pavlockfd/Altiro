@@ -185,6 +185,19 @@ def test_codigo_de_barras_respaldo_ia_validado(cliente, monkeypatch):
     assert r["codigo"] is None
 
 
+
+def test_codigo_leido_en_vivo_por_la_camara(cliente, monkeypatch):
+    """La cámara en vivo lee el código en el celular y solo pregunta qué producto es: sin foto y sin IA."""
+    llamadas = ia_responde(monkeypatch, {"codigo": "0000000000000"})
+    cliente.post("/api/productos", json={"nombre": "Yogur Colun mora", "codigo_barras": "7802920000978"})
+    r = cliente.get("/api/codigo-barras/7802920000978").json()
+    assert r["codigo"] == "7802920000978" and r["origen"] == "camara" and r["producto"]["nombre"] == "Yogur Colun mora"
+    assert not llamadas
+    # un código mal leído (dígito verificador malo) o que no es un código no elige ningún producto
+    assert cliente.get("/api/codigo-barras/7802920000979").status_code == 422
+    assert cliente.get("/api/codigo-barras/abc").status_code == 422
+    assert cliente.get("/api/codigo-barras/123").status_code == 422
+
 # ---------------------------------------------------------------- confirmación, lote y métricas
 
 def test_confirmar_corrige_y_crea_lote(cliente, monkeypatch, tmp_path):

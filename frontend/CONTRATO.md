@@ -162,3 +162,7 @@ iluminar nada. Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`, `.rc
   `body.base-plegada` y deja solo `.rec-corto`; tocarla o deslizar hacia arriba la sube. Se recuerda en la sesión.
 - Resultados: los gráficos crecen y las cifras grandes cuentan hasta su valor cuando aparecen en pantalla (app.js,
   `animarAlVer`). Las columnas y barras llevan `--i` (su orden) para la cascada. Sin movimiento si el sistema lo pide.
+- Escáner en vivo (`escaner.js`, estilos al final de `comun.css`): el botón «Escanear código de barras» del selector
+  (`.js-escanear`) abre la cámara y reconoce el código solo; «Tomar foto» usa el camino de siempre
+  (`/api/codigo-barras` con foto). El código leído en vivo se busca con `GET /api/codigo-barras/{codigo}`.
+  Lector: el del navegador o zxing en WebAssembly (`lector/`, MIT). Sin https o sin permiso, el botón saca una foto.

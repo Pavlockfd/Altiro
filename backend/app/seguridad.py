@@ -53,7 +53,9 @@ _MAX_DIRECCIONES = 20_000
 
 PUBLICAS = ("/entrar", "/api/sesion", "/api/salud", "/static/comun.css", "/static/comun.js", "/static/vistas.js")
 
-CSP = ("default-src 'self'; img-src 'self' blob: data:; script-src 'self' 'unsafe-inline'; "
+# 'wasm-unsafe-eval': deja compilar el lector de códigos de barras (WebAssembly, /static/lector/) en celulares
+# sin lector propio (iPhone). No habilita eval() de JavaScript.
+CSP = ("default-src 'self'; img-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
        "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
        "form-action 'self'; object-src 'none'")
 CABECERAS = [

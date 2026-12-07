@@ -131,3 +131,31 @@ details[open] > summary::after { margin-top:3px; transform:rotate(-135deg); }
 .separador::before, .separador::after { content:""; flex:1; border-top:1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
+
+/* ================================================== escáner en vivo (escaner.js)
+   Cámara a pantalla completa, un recuadro guía con una línea que lo recorre y, abajo, al alcance del pulgar,
+   "Tomar foto" (y "Linterna" si el celular la tiene). Al reconocer un código, el recuadro se pone verde. */
+.con-escaner, .con-escaner body { overflow:hidden; }
+.escaner { position:fixed; inset:0; z-index:300; background:#000; color:#fff; display:grid; }
+.escaner-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.escaner-marco { position:absolute; left:50%; top:42%; width:min(82vw, 520px); aspect-ratio:2.2; transform:translate(-50%, -50%);
+                 border-radius:18px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45); outline:3px solid rgba(255,255,255,.92);
+                 overflow:hidden; transition:outline-color .2s ease; }
+.escaner-linea { position:absolute; left:6%; right:6%; top:50%; height:2px; border-radius:1px;
+                 background:var(--marca-acento); box-shadow:0 0 12px var(--marca-acento);
+                 animation:escaner-recorre 1.6s ease-in-out infinite alternate; }
+@keyframes escaner-recorre { from { top:18%; } to { top:82%; } }
+.escaner.leido .escaner-marco { outline-color:var(--marca-acento); }
+.escaner.leido .escaner-linea { animation:none; top:50%; }
+.escaner-cerrar { position:absolute; top:max(14px, env(safe-area-inset-top)); right:14px; width:48px; height:48px; border:0;
+                  border-radius:50%; display:grid; place-items:center; background:rgba(0,0,0,.5); color:#fff; cursor:pointer; }
+.escaner-cerrar:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.escaner-pie { position:absolute; left:0; right:0; bottom:0; padding:18px 20px max(22px, env(safe-area-inset-bottom));
+               display:grid; gap:14px; justify-items:center; text-align:center;
+               background:linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,0)); }
+.escaner-estado { margin:0; max-width:34ch; font-size:15.5px; font-weight:600; line-height:1.35; text-shadow:0 1px 3px rgba(0,0,0,.6); }
+.escaner-botones { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.escaner .btn { min-width:170px; }
+.escaner .btn-sec { background:rgba(255,255,255,.14); color:#fff; border-color:rgba(255,255,255,.6); }
+.escaner .btn-sec[aria-pressed="true"] { background:#fff; color:var(--ink); }
+@media (prefers-reduced-motion: reduce) { .escaner-linea { animation:none; } }

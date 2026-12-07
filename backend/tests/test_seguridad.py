@@ -280,6 +280,9 @@ def test_formulas_no_se_ejecutan_al_abrir_la_planilla(cliente):
 def test_cabeceras_de_seguridad(cliente):
     r = cliente.get("/")
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    # el lector de códigos (WebAssembly) puede compilarse, pero eval() de JavaScript sigue prohibido
+    assert "'wasm-unsafe-eval'" in r.headers["content-security-policy"]
+    assert "'unsafe-eval'" not in r.headers["content-security-policy"].replace("'wasm-unsafe-eval'", "")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
     assert "server" not in r.headers
     assert cliente.get("/api/riesgo").headers["cache-control"] == "no-store"

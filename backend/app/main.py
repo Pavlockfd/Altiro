@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Path as RutaParam
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
@@ -347,6 +348,15 @@ async def leer_codigo_barras(foto: UploadFile = File(...)):
     """
     datos, tipo = await _leer_foto(foto)
     return await run_in_threadpool(barras.identificar, datos, tipo)
+
+
+@app.get("/api/codigo-barras/{codigo}")
+async def buscar_codigo_barras(codigo: Annotated[str, RutaParam(pattern=r"^\d{8,14}$")]):
+    """Código leído en vivo por la cámara del celular -> producto del catálogo (misma respuesta que con foto).
+    Solo se acepta si el dígito verificador cuadra: un código mal leído no elige un producto equivocado."""
+    if not catalogo.ean_valido(codigo):
+        raise HTTPException(422, "El código no es válido (no cuadra su dígito verificador).")
+    return await run_in_threadpool(barras.por_codigo, codigo)
 
 
 @app.get("/api/productos")
