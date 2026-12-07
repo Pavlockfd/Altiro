@@ -594,7 +594,8 @@ def confirmar_lectura(lectura_id: str, c: Confirmacion):
 def obtener_resultados(hoy: str | None = None, dias: int = 28):
     """Lo que pasó de verdad en los últimos `dias`: merma real registrada (botado y donado, a costo), acciones
     aprobadas con lo que se estimaba evitar, tiempo de carga de lotes, serie por día y por categoría."""
-    return resultados.calcular(_hoy(hoy), dias)
+    dia = _hoy(hoy)
+    return resultados.calcular(dia, dias, _analizar(dia))
 
 
 @app.get("/api/lecturas")

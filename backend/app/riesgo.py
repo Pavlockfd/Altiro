@@ -217,6 +217,23 @@ def _pesos(monto: float) -> str:
     return f"${monto:,.0f}".replace(",", ".")
 
 
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+         "noviembre", "diciembre")
+
+
+def _cuales(item: "LoteEnRiesgo") -> str:
+    """A qué unidades va el descuento: las de este lote, no todo el producto ('a las 12 que vencen mañana')."""
+    n, dias = int(item.cantidad), item.dias_restantes
+    if dias == 0:
+        cuando = "hoy"
+    elif dias == 1:
+        cuando = "mañana"
+    else:
+        f = date.fromisoformat(str(item.fecha_vencimiento)[:10])
+        cuando = f"el {f.day} de {MESES[f.month - 1]}"
+    return f"a la unidad que vence {cuando}" if n == 1 else f"a las {n} unidades que vencen {cuando}"
+
+
 def analizar(hoy: date | None = None, data_dir: Path = DATA, config: dict | None = None) -> dict:
     from . import inventario   # aquí para evitar import circular (inventario usa cargar())
 
@@ -377,7 +394,8 @@ def sugerir_acciones(item: LoteEnRiesgo, p, prod: pd.DataFrame, demanda_ventana:
         rescatadas = max(0.0, vendidas - vendidas_sin)
         mejor = Accion(
             tipo="descuento",
-            detalle=f"Bajar el precio a {_pesos(precio)} ({round(desc_real * 100)}% menos), solo a estas unidades.",
+            detalle=f"Bajar {item.nombre} de {_pesos(p.precio)} a {_pesos(precio)} ({round(desc_real * 100)}% menos), "
+                    f"solo {_cuales(item)}.",
             precio_sugerido=precio, descuento=round(desc_real, 3), precio_referencia=int(p.precio),
             precio_minimo=int(np.ceil(piso)),
             unidades_rescatadas=round(rescatadas, 1),

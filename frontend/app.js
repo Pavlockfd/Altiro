@@ -11,6 +11,7 @@ function mostrarVista() {
   const vista = (location.hash || "#hoy").slice(1);
   document.querySelectorAll("main > section[data-vista]").forEach(s => (s.hidden = s.dataset.vista !== vista));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activa", a.dataset.vista === vista));
+  moverPildora();
   if (vista === "hoy") { cargarTablero(); pintarBienvenida(); }
   if (vista === "catalogo") { pintarCatalogo(); cargarLocal(); pintarVentas(); }
   if (vista === "resultados") { cargarTablero(); pintarResultados(); }
@@ -18,6 +19,35 @@ function mostrarVista() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", mostrarVista);
+
+// Botón «Recorrido guiado» de arriba: solo en modo demo, como el recorrido
+api("/api/uso-ia").then(ia => { if (ia.panel_pruebas) $("#btnRecorrido").hidden = false; }).catch(() => {});
+$("#btnRecorrido").addEventListener("click", () => Recorrido.iniciar(0));
+
+// La pastilla verde del menú de abajo: una sola, que se desliza con resorte hasta la pestaña elegida (app.css)
+let pildora = null;
+function moverPildora() {
+  const ic = $("nav a.activa .ic"), nav = $("nav");
+  if (!ic || !nav) return;
+  const primera = !pildora;
+  if (primera) {
+    pildora = document.createElement("span");
+    pildora.className = "nav-pildora sin-animar";
+    pildora.setAttribute("aria-hidden", "true");
+    nav.prepend(pildora);
+  }
+  const n = nav.getBoundingClientRect(), r = ic.getBoundingClientRect();
+  pildora.style.width = r.width + "px";
+  pildora.style.transform = `translate(${r.left - n.left}px, ${r.top - n.top}px)`;
+  if (primera) requestAnimationFrame(() => requestAnimationFrame(() => pildora.classList.remove("sin-animar")));
+  else navigator.vibrate?.(6);    // un toque mínimo al cambiar de pestaña, donde el celular lo permite
+}
+addEventListener("resize", () => {
+  if (!pildora) return;
+  pildora.classList.add("sin-animar");
+  moverPildora();
+  requestAnimationFrame(() => pildora.classList.remove("sin-animar"));
+});
 
 // ================================================== HOY
 // Arriba, la guía: una tarea a la vez (primero retirar lo vencido, después decidir qué hacer con lo que está en
@@ -146,6 +176,7 @@ $("#vista-hoy").addEventListener("click", async e => {
     "siguiente-tarea": async () => { Guia.despues = null; await cargarTablero(); subirAGuia(); },
     "retomar": () => { Guia.guardar("saltadas", new Set()); pintarGuia(); },
     "cerrar-bienvenida": () => { localStorage.setItem("altiro_bienvenida", "oculta"); $("#bienvenida").hidden = true; },
+    "plegar-base": () => plegarBase(!document.body.classList.contains("base-plegada"), true),
   };
   if (generales[b.dataset.accion]) return generales[b.dataset.accion]();
   const cont = b.closest("[data-lote]");
@@ -166,6 +197,92 @@ $("#vista-hoy").addEventListener("click", async e => {
   };
   acciones[b.dataset.accion]?.();
 });
+
+// ================================================== recomendación plegable en celular (hoja deslizable)
+// "Te recomiendo" va fijo abajo, como las hojas de iPhone: se arrastra con el dedo (sigue al dedo, con resistencia
+// al pasarse del tope), y al soltar se acomoda arriba o abajo según cuánto y qué tan rápido se deslizó. Bajada,
+// queda una línea con lo esencial; tocarla, tocar el asa o deslizar hacia arriba la sube. Se recuerda en la sesión.
+const CURVA_HOJA = "transform .5s cubic-bezier(.32,.72,0,1)";     // la curva de las hojas de iOS
+const hojaBase = () => basesVisibles().find(b => b.matches(".recomendada"));
+function plegarBase(plegar, animar = false) {
+  const b = animar ? hojaBase() : null;
+  const antes = b?.getBoundingClientRect().top;
+  document.body.classList.toggle("base-plegada", plegar);
+  sessionStorage.setItem("altiro_base_plegada", plegar ? "1" : "0");
+  sincronizarAsas();
+  if (!b || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (b) b.style.transform = ""; return; }
+  // FLIP: la hoja parte donde estaba (incluido lo que se arrastró) y se desliza a su nuevo tamaño
+  b.style.transition = "none";
+  b.style.transform = "";
+  const desde = antes - b.getBoundingClientRect().top;
+  b.style.transform = `translateY(${desde}px)`;
+  b.getBoundingClientRect();                 // fija el punto de partida antes de animar
+  b.style.transition = CURVA_HOJA;
+  b.style.transform = "";
+  b.addEventListener("transitionend", () => (b.style.transition = ""), { once:true });
+}
+function sincronizarAsas() {   // la base se vuelve a dibujar con cada tarea: su asa dice si está bajada
+  const plegar = document.body.classList.contains("base-plegada");
+  document.querySelectorAll(".base-asa").forEach(a => {
+    a.setAttribute("aria-expanded", String(!plegar));
+    a.setAttribute("aria-label", plegar ? "Subir la recomendación" : "Bajar la recomendación");
+  });
+}
+plegarBase(sessionStorage.getItem("altiro_base_plegada") === "1");
+$("#vista-hoy").addEventListener("click", e => {
+  if (document.body.classList.contains("base-plegada") && e.target.closest(".base.recomendada")
+      && !e.target.closest("button")) plegarBase(false, true);
+});
+
+// Arrastre con el dedo (Pointer Events + touch-action:none en la hoja, así el navegador no se queda con el gesto)
+let arrastre = null, recienArrastrada = false;
+$("#vista-hoy").addEventListener("pointerdown", e => {
+  const b = e.target.closest(".base.recomendada");
+  if (!b || e.pointerType === "mouse" && e.button !== 0 || getComputedStyle(b).position !== "fixed") return;
+  arrastre = { b, id:e.pointerId, y0:e.clientY, dy:0, movio:false, puntos:[[e.timeStamp, e.clientY]] };
+});
+addEventListener("pointermove", e => {
+  const a = arrastre;
+  if (!a || e.pointerId !== a.id) return;
+  const dy = e.clientY - a.y0;
+  if (!a.movio) {
+    if (Math.abs(dy) < 6) return;          // todavía es un toque: los botones siguen funcionando
+    a.movio = true;
+    a.b.setPointerCapture?.(a.id);
+    a.b.style.transition = "none";
+    a.b.classList.add("arrastrando");
+  }
+  const plegada = document.body.classList.contains("base-plegada");
+  // hacia donde puede ir, sigue al dedo; hacia donde no, se resiste cada vez más (como el rebote de iOS)
+  const libre = plegada ? Math.min(0, dy) : Math.max(0, dy), pasado = dy - libre;
+  const resiste = Math.sign(pasado) * 18 * Math.log1p(Math.abs(pasado) / 18);
+  a.dy = plegada ? libre * 0.35 + resiste : libre + resiste;   // plegada, subirla: se asoma y al soltar se abre
+  a.b.style.transform = `translateY(${a.dy}px)`;
+  a.puntos.push([e.timeStamp, e.clientY]);
+  if (a.puntos.length > 6) a.puntos.shift();
+});
+function soltarHoja(e) {
+  const a = arrastre;
+  if (!a || e.pointerId !== a.id) return;
+  arrastre = null;
+  if (!a.movio) return;
+  a.b.classList.remove("arrastrando");
+  recienArrastrada = true;
+  setTimeout(() => (recienArrastrada = false), 350);
+  const [t0, y0] = a.puntos[0], vel = (e.clientY - y0) / Math.max(1, e.timeStamp - t0);   // px/ms, + hacia abajo
+  const plegada = document.body.classList.contains("base-plegada");
+  const bajar = !plegada && e.type === "pointerup" && (a.dy > 70 || vel > 0.45);
+  const subir = plegada && e.type === "pointerup" && (a.dy < -24 || vel < -0.35);
+  if (bajar || subir) return plegarBase(bajar, true);
+  a.b.style.transition = CURVA_HOJA;      // no alcanzó: vuelve a su lugar
+  a.b.style.transform = "";
+}
+addEventListener("pointerup", soltarHoja);
+addEventListener("pointercancel", soltarHoja);
+// después de arrastrar no cuenta como toque (no abre la hoja ni aprieta un botón)
+$("#vista-hoy").addEventListener("click", e => {
+  if (recienArrastrada && e.target.closest(".base.recomendada")) { e.stopImmediatePropagation(); e.preventDefault(); }
+}, true);
 
 // Aprobar / descartar / marcar hecho una acción sugerida. Una decisión por acción.
 async function decidir(b, cont, lote) {
@@ -378,7 +495,9 @@ function mostrarModo(modo) {
 }
 document.querySelector(".modos").addEventListener("click", e => {
   const b = e.target.closest("[data-modo]");
-  if (b) mostrarModo(b.dataset.modo);
+  if (!b || b.getAttribute("aria-selected") === "true") return;
+  navigator.vibrate?.(6);
+  mostrarModo(b.dataset.modo);
 });
 
 async function pintarVentasHoy() {
@@ -576,7 +695,7 @@ let asaPendiente = false;
 new MutationObserver(() => {
   if (asaPendiente) return;
   asaPendiente = true;
-  requestAnimationFrame(() => { asaPendiente = false; pintarAsa(); });
+  requestAnimationFrame(() => { asaPendiente = false; pintarAsa(); sincronizarAsas(); });
 }).observe($("main"), { childList:true, subtree:true, attributes:true, attributeFilter:["hidden"] });
 
 // ================================================== inicio

@@ -39,11 +39,43 @@ def test_merma_real_sale_de_los_retiros_registrados(cliente):
     r = cliente.get(f"/api/resultados?hoy={dia}").json()
     m = r["merma_real"]
     costo = riesgo.cargar()["productos"].set_index("producto_id").loc[vencido["producto_id"], "costo"]
-    assert (m["lotes_retirados"], m["unidades_botadas"], m["unidades_donadas"]) == (1, 3, 2)
-    assert m["costo_botado"] == round(3 * costo)
-    assert r["serie"][-1]["botadas"] == 3 and r["por_categoria"][0]["categoria"] == vencido["categoria"]
+    registrado = [x for x in r["retiros"] if not x["automatico"]]
+    assert len(registrado) == 1 and (registrado[0]["botadas"], registrado[0]["donadas"]) == (3, 2)
+    assert registrado[0]["costo_botado"] == round(3 * costo)
+    assert m["lotes_retirados"] == 1 and m["unidades_donadas"] == 2
+    # los otros vencidos que nadie retiró se suman solos; el retirado ya no se cuenta como automático
+    assert m["unidades_botadas"] == 3 + m["unidades_automaticas"]
+    assert vencido["lote_id"] not in {x["lote_id"] for x in r["retiros"] if x["automatico"]}
+    hoy_serie = r["serie"][-1]
+    assert hoy_serie["botadas"] == 3 + hoy_serie["botadas_automaticas"]
     # con la fecha en el pasado, ese retiro aún no ocurrió
     assert cliente.get(f"/api/resultados?hoy={HOY}").json()["merma_real"]["lotes_retirados"] == 0
+
+
+def test_lo_que_vence_sin_venderse_cuenta_solo_como_botado(cliente):
+    dia = "2026-12-07"
+    vencidos = [l for l in cliente.get(f"/api/riesgo?hoy={dia}").json()["lotes"] if l["nivel"] == "vencido"]
+    assert vencidos
+    r = cliente.get(f"/api/resultados?hoy={dia}").json()
+    auto = {x["lote_id"]: x for x in r["retiros"] if x["automatico"]}
+    costos = riesgo.cargar()["productos"].set_index("producto_id")["costo"]
+    for l in vencidos:
+        x = auto[l["lote_id"]]
+        # todo lo que le quedaba, el día siguiente a su vencimiento, a costo
+        assert x["botadas"] == l["cantidad"] and x["donadas"] == 0
+        assert x["costo_botado"] == round(l["cantidad"] * costos[l["producto_id"]])
+        assert x["fecha"] > l["fecha_vencimiento"]
+    m = r["merma_real"]
+    assert m["lotes_vencidos_sin_retirar"] == len(vencidos) and m["lotes_retirados"] == 0
+    assert m["unidades_automaticas"] == sum(l["cantidad"] for l in vencidos) == m["unidades_botadas"]
+    assert sum(d["costo_botado"] for d in r["serie"]) == m["costo_botado"] > 0
+
+    # al retirarlo y registrar lo que de verdad pasó, eso reemplaza lo automático
+    l = vencidos[0]
+    cliente.post(f"/api/lotes/{l['lote_id']}/cierre", json={"motivo": "retirado", "botadas": 1, "donadas": 0, "hoy": dia})
+    r2 = cliente.get(f"/api/resultados?hoy={dia}").json()
+    assert [x["botadas"] for x in r2["retiros"] if x["lote_id"] == l["lote_id"]] == [1]
+    assert r2["merma_real"]["unidades_botadas"] == m["unidades_botadas"] - l["cantidad"] + 1
 
 
 def test_accion_aprobada_guarda_lo_que_se_estimaba(cliente):

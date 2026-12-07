@@ -68,6 +68,21 @@ main, .card { overflow-wrap:anywhere; }          /* nombres o textos largos nunc
             min-height:44px; text-align:left; }
 .btn-chico { min-height:44px; padding:8px 14px; font-size:14.5px; border-radius:12px; }
 .btn svg, .btn-link svg { flex:none; }
+/* botones vivos, como en iPhone: al apretar se hunden un poco y al soltar vuelven con un pequeño resorte;
+   los colores cambian con suavidad. Sin el destello gris del toque y sin la espera de doble toque. */
+.btn, .btn-link, .ficha, .sel-opcion, .col.dia, summary, .rc-atras, .portada-logo {
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.btn, .ficha, .sel-opcion, .col.dia {
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1), background-color .2s ease, border-color .2s ease,
+             color .2s ease, box-shadow .2s ease, opacity .2s ease; }
+.btn:active:not(:disabled), .ficha:active, .sel-opcion:active, .col.dia:active {
+  transform:scale(.96); transition-duration:.1s; }
+.btn-link { transition:opacity .2s ease; }
+.btn-link:active { opacity:.5; transition-duration:.05s; }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .ficha, .sel-opcion, .col.dia { transition:background-color .2s ease, border-color .2s ease, color .2s ease; }
+  .btn:active:not(:disabled), .ficha:active, .sel-opcion:active, .col.dia:active { transform:none; opacity:.8; }
+}
 
 /* formularios */
 input[type=date], input[type=number], input[type=search], input[type=text], input[type=password], select, textarea {

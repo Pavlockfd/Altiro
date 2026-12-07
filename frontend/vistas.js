@@ -69,20 +69,40 @@ const Vistas = {
   cargando: texto => `<p class="leido">${esc(texto)}</p>`,
 
   franjaPrueba: partes => `<span>Modo demo · ${partes.join(" · ")}</span>
-    <span class="franja-enlaces"><a href="/demo">Cambiar</a><a href="/?recorrido=1#hoy">Recorrido guiado</a></span>`,
+    <span class="franja-enlaces"><a href="/demo">Cambiar</a></span>`,
 
   // Globo del recorrido guiado (recorrido.js). Botones: data-recorrido = atras | siguiente | salir
-  recorrido: (paso, i, total) => `
-    <div class="recorrido-cabeza"><span class="leido">${i + 1} de ${total}</span>
-      <button class="btn-link" data-recorrido="salir" aria-label="Salir del recorrido">Salir</button></div>
-    <div class="recorrido-avance"><span style="width:${Math.round((i + 1) / total * 100)}%"></span></div>
-    <h3>${esc(paso.titulo)}</h3>
-    <p>${esc(paso.texto)}</p>
-    <div class="fila">
-      ${i > 0 ? `<button class="btn btn-sec btn-chico" data-recorrido="atras">Atrás</button>` : ""}
-      <button class="btn btn-chico" data-recorrido="siguiente">${i === total - 1 ? "Terminar" :
-        i === 0 ? "Empezar" : "Siguiente"}</button>
-    </div>`,
+  // Tarjeta del recorrido guiado. caps: [{ nombre, desde, pasos }]; la barra de avance tiene un tramo por capítulo.
+  // Botones: data-recorrido = atras | siguiente | salir
+  recorrido: (paso, i, total, caps) => {
+    const ultimo = i === total - 1;
+    const tramos = caps.map(c => {
+      const hechos = Math.max(0, Math.min(c.pasos, i - c.desde + 1));
+      return `<span class="rc-tramo" style="flex-grow:${c.pasos}"><i style="width:${Math.round(hechos / c.pasos * 100)}%"></i></span>`;
+    }).join("");
+    return `
+    <div class="rc-cabeza">
+      <span class="rc-cap">${esc(paso.cap)}</span><span class="rc-num">${i + 1} de ${total}</span>
+      <button type="button" class="rc-cerrar" data-recorrido="salir" aria-label="Salir del recorrido">
+        ${icono('<path d="M6 6l12 12M18 6L6 18"/>', { tam:16, grosor:2.6 })}</button>
+    </div>
+    <div class="rc-avance" role="progressbar" aria-label="Avance del recorrido" aria-valuemin="1"
+      aria-valuemax="${total}" aria-valuenow="${i + 1}">${tramos}</div>
+    <div class="rc-cuerpo">
+      ${paso.icono ? `<img class="rc-icono" src="/static/marca/simbolo.svg" alt="" width="56" height="56">` : ""}
+      <h3 id="recorridoTitulo">${esc(paso.titulo)}</h3>
+      <p class="rc-texto">${esc(paso.texto)}</p>
+      ${paso.puntos ? `<ol class="rc-puntos">${paso.puntos.map((t, n) =>
+        `<li><span class="rc-n" aria-hidden="true">${n + 1}</span><span>${esc(t)}</span></li>`).join("")}</ol>` : ""}
+      ${paso.pista ? `<p class="rc-pista">${esc(paso.pista)}</p>` : ""}
+    </div>
+    <div class="rc-pie">
+      ${i > 0 ? `<button type="button" class="rc-atras" data-recorrido="atras">
+        ${icono('<path d="M15 6l-6 6 6 6"/>', { tam:18, grosor:2.4 })}Atrás</button>` : ""}
+      <button type="button" class="rc-siguiente" data-recorrido="siguiente">
+        <span>${ultimo ? "Probar ahora" : i === 0 ? "Empezar" : "Siguiente"}</span>${ICONO.flecha}</button>
+    </div>`;
+  },
 
   // ---------------------------------------------------------------- HOY: resumen
   kpis: s => `
@@ -206,7 +226,10 @@ const Vistas = {
     `<div class="heroe">
       <span class="heroe-etq">Botado en ${dias === 7 ? "los últimos 7 días" : "las últimas 4 semanas"}</span>
       <span class="heroe-valor">${clp(m.costo_botado)}</span>
-      <span class="heroe-sub">${pl(m.unidades_botadas, "unidad", "unidades")} a costo · ${pl(m.lotes_retirados, "lote retirado", "lotes retirados")}</span>
+      <span class="heroe-sub">${pl(m.unidades_botadas, "unidad", "unidades")} a costo · ${pl(m.lotes_retirados, "lote retirado", "lotes retirados")}${
+        m.lotes_vencidos_sin_retirar ? ` · ${pl(m.lotes_vencidos_sin_retirar, "vencido sin retirar", "vencidos sin retirar")}` : ""}</span>
+      ${m.lotes_vencidos_sin_retirar ? `<span class="heroe-nota">Incluye ${clp(m.costo_automatico)} de lo que venció sin
+        venderse, contado solo. Al retirarlo desde «Hoy» se ajusta a lo que de verdad se botó o donó.</span>` : ""}
     </div>`;
   },
   resGraficoDias: serie => {
@@ -218,7 +241,8 @@ const Vistas = {
       : i === 0 || i === n - 1 ? fechaCorta(d.fecha) : i % 7 === 0 && n - 1 - i >= 3 ? new Date(d.fecha + "T12:00").getDate() : "";
     return `<p class="graf-max">máx. ${clp(max)}</p>` +
       Vistas.columnas(serie.map((d, i) => ({ etiqueta:etiqueta(d, i), leer:fechaLarga(d.fecha), valor:d.costo_botado,
-        tip:`${fechaLarga(d.fecha)}: ${clp(d.costo_botado)} botado (${d.botadas} u.) · ${d.acciones_aprobadas} acciones` })),
+        tip:`${fechaLarga(d.fecha)}: ${clp(d.costo_botado)} botado (${d.botadas} u.${d.botadas_automaticas
+          ? `, ${d.botadas_automaticas} vencidas sin retirar` : ""}) · ${d.acciones_aprobadas} acciones` })),
         { formato:clp, todas:false, clase:"densas rojo" });
   },
   resGraficoCategorias: cats => cats.some(g => g.costo_botado)
@@ -349,12 +373,18 @@ const Vistas = {
     const gana = !a.merma_evitada ? ""
       : a.ganancia_neta > 0 ? `<p class="rec-gana">Te quedan <b>${clp(a.ganancia_neta)} más en caja</b> que si no haces nada.</p>`
       : `<p class="rec-gana">Así evitas botar unas ${a.unidades_rescatadas.toFixed(0)}.</p>`;
+    // bajada (celular): queda solo una línea con lo esencial; se sube tocándola o deslizando hacia arriba
+    const corto = `${ACCION_TEXTO[a.tipo] || esc(a.tipo)}${["descuento", "pack"].includes(a.tipo) && a.descuento
+      ? ` −${Math.round(a.descuento * 100)}%` : ""}${l ? ` · ${esc(l.nombre)}` : ""}`;
     return `
     <div class="base acc recomendada" data-tipo="${esc(a.tipo)}">
+      <button type="button" class="base-asa" data-accion="plegar-base" aria-expanded="true"
+        aria-label="Bajar la recomendación"><span class="base-asa-raya"></span></button>
       ${pegatina(a)}
       <div class="js-salida"></div>
       <div class="base-texto">
         <p class="rec-titulo">${descartadas ? "Descartaste la opción anterior. Te recomiendo esta otra" : "Te recomiendo"}</p>
+        <p class="rec-corto"><span class="rec-corto-txt">${corto}</span><span class="rec-ver">Ver ${ICONO.flecha}</span></p>
         <p class="rec-texto">${esc(a.detalle)}</p>
         ${gana}
       </div>
@@ -385,7 +415,8 @@ const Vistas = {
     const pasos = [];
     if (p.cartel) pasos.push(`Imprime el cartel y ponlo junto a <b>${esc(lote.nombre)}</b>.
       <a class="btn btn-sec btn-chico" target="_blank" href="${urlCartel}">Imprimir cartel</a>`);
-    if (tipo === "descuento") pasos.push("Cobra el precio nuevo solo a estas unidades (cámbialo en la caja o con una etiqueta).");
+    if (tipo === "descuento") pasos.push(`Cobra el precio nuevo solo a las unidades de <b>${esc(lote.nombre)}</b> que vencen el
+      ${esc(fechaLarga(lote.fecha_vencimiento))} (cámbialo en la caja o con una etiqueta). Las demás siguen a precio normal.`);
     if (tipo === "pack") pasos.push("Junta los dos productos (con cinta o en una bolsa) y cobra el precio del pack.");
     if (p.whatsapp) pasos.push(`${tipo === "aviso" ? "Envía" : "Si quieres, envía"} el aviso a tus clientes suscritos.
       <a class="btn btn-sec btn-chico" target="_blank" rel="noopener" href="${esc(enlaceWhatsApp(p.whatsapp))}">Abrir WhatsApp</a>
@@ -575,7 +606,8 @@ const Vistas = {
   resKpis: r => {
     const m = r.merma_real, a = r.acciones, c = r.carga;
     return `
-    <div class="kpi"><b>${clp(m.costo_botado)}</b><span>botado a costo (${m.unidades_botadas} u. en ${pl(m.lotes_retirados, "lote retirado", "lotes retirados")})</span></div>
+    <div class="kpi"><b>${clp(m.costo_botado)}</b><span>botado a costo (${m.unidades_botadas} u. en ${pl(m.lotes_retirados, "lote retirado", "lotes retirados")}${
+      m.lotes_vencidos_sin_retirar ? ` y ${pl(m.lotes_vencidos_sin_retirar, "vencido sin retirar", "vencidos sin retirar")}` : ""})</span></div>
     <div class="kpi"><b>${m.unidades_donadas} u.</b><span>donadas (${clp(m.costo_donado)} a costo)</span></div>
     <div class="kpi"><b>${r.lotes_agotados}</b><span>${r.lotes_agotados === 1 ? "lote que se agotó" : "lotes que se agotaron"} antes de vencer</span></div>
     <div class="kpi"><b>${a.aprobadas}</b><span>${a.aprobadas === 1 ? "acción aprobada" : "acciones aprobadas"} · ${pl(a.descartadas, "descartada", "descartadas")}</span></div>
@@ -599,7 +631,8 @@ const Vistas = {
     : `<p class="leido">Sin retiros en este período.</p>`,
   resRetiros: retiros => retiros.length ? `<div class="tabla-scroll"><table class="tabla">
       <thead><tr><th>Día</th><th>Producto</th><th>Botadas</th><th>Donadas</th></tr></thead>
-      <tbody>${retiros.map(x => `<tr><td>${esc(fechaLarga(x.fecha))}</td><td>${esc(x.producto)}<br><small>lote ${esc(x.lote_id)}</small></td>
+      <tbody>${retiros.map(x => `<tr><td>${esc(fechaLarga(x.fecha))}</td><td>${esc(x.producto)}<br><small>lote ${esc(x.lote_id)}${
+        x.automatico ? " · venció sin retirar (automático)" : ""}</small></td>
         <td>${x.botadas}${x.costo_botado == null ? "" : `<br><small>${clp(x.costo_botado)}</small>`}</td><td>${x.donadas}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="leido">Cuando retires un lote vencido desde «Hoy», aparece aquí.</p>`,
   resNotas: notas => notas.map(n => `<li>${esc(n)}</li>`).join(""),

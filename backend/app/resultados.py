@@ -2,6 +2,9 @@
 
 - **Merma real**: lo que la persona registró al retirar lotes vencidos (unidades botadas y donadas), valorizado a
   costo. No es una estimación: es lo que se contó.
+- **Vencido sin retirar**: un lote que llegó a su fecha sin venderse y que nadie ha retirado cuenta solo como botado
+  (todo lo que le quedaba), el día siguiente a su vencimiento, marcado como automático. Cuando alguien lo retira y
+  registra lo que de verdad se botó o donó, ese registro lo reemplaza.
 - **Acciones**: qué sugerencias se aprobaron, ajustaron o descartaron, y lo que el motor estimaba que evitarían en
   el momento de aprobarlas (eso sí es estimado, y se muestra como tal).
 - **Tiempo de carga**: cuántos segundos tomó registrar cada lote, desde que se empieza hasta que se crea.
@@ -24,6 +27,8 @@ _LOCK = threading.Lock()
 
 NOTAS = [
     "La merma real es lo que se registró al retirar lotes vencidos: botado y donado, a costo.",
+    "Lo que vence sin venderse cuenta solo como botado (lo que quedaba del lote), marcado como automático. "
+    "Al retirarlo desde «Hoy» se reemplaza por lo que de verdad se botó o donó.",
     "Lo evitado por las acciones es la estimación del motor al momento de aprobarlas; no se mide aparte.",
     "Aún no hay línea base: para comparar con el antes, registra la merma de 2 semanas sin usar las sugerencias.",
 ]
@@ -53,7 +58,8 @@ def _tiempos(segundos: list[float]) -> dict:
 
 # ---------------------------------------------------------------- resultados
 
-def calcular(hoy: date, dias: int = 28) -> dict:
+def calcular(hoy: date, dias: int = 28, analisis: dict | None = None) -> dict:
+    """`analisis`: riesgo.analizar(hoy) si ya se tiene (la API lo guarda en caché); si no, se calcula."""
     dias = max(1, min(int(dias), 366))
     desde = hoy - timedelta(days=dias - 1)
     en_rango = lambda f: desde.isoformat() <= str(f) <= hoy.isoformat()
@@ -81,7 +87,25 @@ def calcular(hoy: date, dias: int = 28) -> dict:
         retiros.append({"fecha": c.fecha, "lote_id": c.lote_id, "producto": i["nombre"], "categoria": i["categoria"],
                         "botadas": botadas, "donadas": donadas,
                         "costo_botado": None if i["costo"] is None else int(round(botadas * i["costo"])),
-                        "costo_donado": None if i["costo"] is None else int(round(donadas * i["costo"]))})
+                        "costo_donado": None if i["costo"] is None else int(round(donadas * i["costo"])),
+                        "automatico": False})
+
+    # Vencidos que nadie retiró (el análisis ya deja fuera los cerrados y los agotados): todo lo que quedaba se
+    # cuenta como botado el primer día en que ya no se podía vender
+    analisis = analisis if analisis is not None else riesgo.analizar(hoy)
+    for l in analisis["lotes"]:
+        if l["nivel"] != "vencido" or l["cantidad"] <= 0:
+            continue
+        fecha = (date.fromisoformat(l["fecha_vencimiento"]) + timedelta(days=1)).isoformat()
+        if not en_rango(fecha):
+            continue
+        i = info(l["lote_id"])
+        retiros.append({"fecha": fecha, "lote_id": l["lote_id"], "producto": l["nombre"], "categoria": l["categoria"],
+                        "botadas": int(l["cantidad"]), "donadas": 0,
+                        "costo_botado": None if i["costo"] is None else int(round(l["cantidad"] * i["costo"])),
+                        "costo_donado": 0 if i["costo"] is not None else None,
+                        "automatico": True, "stock_origen": l.get("stock_origen", "estimado")})
+    automaticos = [x for x in retiros if x["automatico"]]
 
     # Decisiones: la última sobre cada acción de cada lote
     ultimas: dict[tuple, dict] = {}
@@ -98,6 +122,7 @@ def calcular(hoy: date, dias: int = 28) -> dict:
         r = [x for x in retiros if x["fecha"] == f]
         serie.append({"fecha": f, "botadas": sum(x["botadas"] for x in r), "donadas": sum(x["donadas"] for x in r),
                       "costo_botado": sum(x["costo_botado"] or 0 for x in r),
+                      "botadas_automaticas": sum(x["botadas"] for x in r if x["automatico"]),
                       "acciones_aprobadas": sum(1 for x in aprobadas if x.get("hoy") == f)})
 
     por_categoria: dict[str, dict] = {}
@@ -113,7 +138,10 @@ def calcular(hoy: date, dias: int = 28) -> dict:
     return {
         "desde": desde.isoformat(), "hasta": hoy.isoformat(), "dias": dias,
         "merma_real": {
-            "lotes_retirados": len(retiros),
+            "lotes_retirados": len(retiros) - len(automaticos),
+            "lotes_vencidos_sin_retirar": len(automaticos),
+            "unidades_automaticas": sum(x["botadas"] for x in automaticos),
+            "costo_automatico": sum(x["costo_botado"] or 0 for x in automaticos),
             "unidades_botadas": sum(x["botadas"] for x in retiros),
             "unidades_donadas": sum(x["donadas"] for x in retiros),
             "costo_botado": sum(x["costo_botado"] or 0 for x in retiros),

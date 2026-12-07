@@ -265,6 +265,10 @@ class Barrera:
                 h = [(k, v) for k, v in mensaje.get("headers", []) if k.lower() != b"server"] + CABECERAS
                 if ruta.startswith("/api/"):
                     h.append((b"cache-control", b"no-store"))
+                elif not any(k.lower() == b"cache-control" for k, _ in h):
+                    # páginas y archivos de la app: el navegador los guarda, pero pregunta si cambiaron antes de
+                    # usarlos (con la ETag responde "sin cambios" al tiro). Así una versión nueva se ve al recargar.
+                    h.append((b"cache-control", b"no-cache"))
                 if es_https(scope, cab):
                     h.append((b"strict-transport-security", b"max-age=31536000"))
                 mensaje = {**mensaje, "headers": h}
