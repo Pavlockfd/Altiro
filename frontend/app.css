@@ -444,6 +444,25 @@ main > section[data-vista]:not([hidden]) { animation:vista-aparece .3s ease both
             border-bottom:1.5px solid var(--line); }
 .tabla td { text-align:left; padding:10px 6px; border-bottom:1px solid var(--line-suave); vertical-align:top; }
 .tabla .tag { font-size:13px; }
+/* en las tablas las palabras no se parten a la mitad ("Cate-goría"): solo bajan de línea entre palabras.
+   Los encabezados van en una línea; si la tabla no cabe, se desplaza de lado (.tabla-scroll). */
+.tabla { overflow-wrap:break-word; }
+.tabla th { white-space:nowrap; }
+/* celular angosto: menos aire entre columnas, para que las tablas quepan sin desplazarse de lado */
+@media (max-width: 400px) {
+  .tabla { font-size:13.5px; }
+  .tabla th { font-size:12px; padding:8px 4px; }
+  .tabla td { padding:10px 4px; }
+}
+/* Catálogo en celular angosto: dos columnas (Producto y Vence en); categoría y código, en chico bajo el nombre */
+.cat-extra { display:none; color:var(--muted); font-size:12.5px; }
+@media (max-width: 560px) {
+  .tabla-cat .cat-col { display:none; }
+  .tabla-cat .cat-extra { display:block; margin-top:1px; }
+  .tabla-cat .cat-producto { min-height:0; padding:2px 0; }     /* la fila entera sigue siendo cómoda de tocar */
+  .tabla-cat .cat-primero { display:block; white-space:nowrap; font-size:12px; }
+  .tabla-cat td:last-child, .tabla-cat th:last-child { text-align:right; }
+}
 /* Catálogo: el nombre abre los lotes del producto, cada uno con su vencimiento */
 .cat-producto { text-align:left; padding:0; }
 .cat-nlotes { display:block; color:var(--muted); }

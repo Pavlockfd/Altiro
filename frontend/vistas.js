@@ -683,9 +683,11 @@ const Vistas = {
            aria-expanded="${abierto}">${esc(p.nombre)}</button>
          <small class="cat-nlotes">${n} ${n === 1 ? "lote" : "lotes"}</small>`
       : esc(p.nombre);
-    const fila = `<tr${abierto ? ' class="cat-abierta"' : ""}><td>${nombre}</td><td>${esc(p.categoria)}</td>
-    <td>${esc(p.codigo_barras || "—")}</td><td${v ? ` title="${esc(fecha(v.fecha_vencimiento))}"` : ""}>${
-      v ? dias(v.dias_restantes) + (n > 1 ? " <small>(el primero)</small>" : "") : "Sin stock"}</td></tr>`;
+    // en celular angosto, categoría y código van bajo el nombre (sus columnas se ocultan; ver .tabla-cat en app.css)
+    const extra = `<small class="cat-extra">${esc(p.categoria)}${p.codigo_barras ? ` · ${esc(p.codigo_barras)}` : ""}</small>`;
+    const fila = `<tr${abierto ? ' class="cat-abierta"' : ""}><td>${nombre}${extra}</td><td class="cat-col">${esc(p.categoria)}</td>
+    <td class="cat-col">${esc(p.codigo_barras || "—")}</td><td${v ? ` title="${esc(fecha(v.fecha_vencimiento))}"` : ""}>${
+      v ? dias(v.dias_restantes) + (n > 1 ? " <small class=\"cat-primero\">(el primero)</small>" : "") : "Sin stock"}</td></tr>`;
     if (!abierto || !n) return fila;
     return fila + `<tr class="cat-lotes"><td colspan="4"><table class="tabla">
       <thead><tr><th>Lote</th><th>Vence</th><th>Vence en</th><th>Quedan</th></tr></thead><tbody>${
