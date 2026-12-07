@@ -38,7 +38,7 @@
     con la fecha real de hoy. El minimarket de la demo (productos, ventas de 8 semanas y lotes) es sintético, nunca se
     borra y sus fechas se mueven solas para quedar al día de hoy. Abajo hay casos para recorrer, cada uno con lo que
     debería pasar.</p>
-  <p><a class="btn" href="/?recorrido=1#hoy">▶ Recorrido guiado de 2 minutos</a>
+  <p><a class="btn" href="/?recorrido=1#hoy">▶ Recorrido guiado de 3 minutos</a>
     <span class="leido">Para mostrar AlTiro a alguien que no lo conoce (por ejemplo, el jurado).</span></p>
 
   <section class="card">
@@ -101,6 +101,16 @@
     <h3>Herramienta del equipo</h3>
     <p class="leido"><a href="/revision">Revisión en lote</a>: sube muchas fotos de etiquetas, la IA las lee y el
       equipo confirma o corrige cada fecha. Así se mide la precisión real de la lectura.</p>
+  </section>
+
+  <!-- Entre un juez y otro: todos parten desde la misma demo -->
+  <section class="card reiniciar-demo">
+    <h3>Reiniciar demo</h3>
+    <p class="leido">Deja la demo como la encuentra alguien que entra por primera vez: borra las aprobaciones, conteos,
+      retiros, ventas, lotes y fotos cargados en la demo. El historial de ejemplo, el nombre del local y el catálogo se
+      mantienen. Úsalo entre un juez y otro.</p>
+    <button class="btn btn-ancho" id="reiniciarDemo">Reiniciar demo</button>
+    <div id="reiniciarDemoMensaje" aria-live="polite"></div>
   </section>
 </main>
 
@@ -214,6 +224,22 @@ async function reiniciar(que, preguntar = true) {
 }
 document.querySelectorAll("[data-reiniciar]").forEach(b =>
   b.addEventListener("click", () => reiniciar(b.dataset.reiniciar.split(","))));
+
+// «Reiniciar demo»: en el servidor borra lo hecho en la demo; en este navegador, el avance de la guía, la portada y
+// el recorrido, para que quien use este equipo también parta desde el principio
+$("#reiniciarDemo").addEventListener("click", async () => {
+  if (!confirm("¿Reiniciar la demo? Se borra todo lo que se hizo en ella (aprobaciones, conteos, retiros, ventas y lotes cargados).")) return;
+  const b = $("#reiniciarDemo"), caja = $("#reiniciarDemoMensaje");
+  b.disabled = true;
+  try {
+    await postJSON("/api/pruebas/reiniciar", { que:["demo"] });
+    Object.keys(localStorage).filter(k => k.startsWith("altiro_") && k !== "altiro_guion").forEach(k => localStorage.removeItem(k));
+    Object.keys(sessionStorage).filter(k => k.startsWith("altiro_")).forEach(k => sessionStorage.removeItem(k));
+    caja.innerHTML = `<div class="ok">Listo: la demo quedó como nueva. <a href="/">Abrir AlTiro</a></div>`;
+  } catch (err) { caja.innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+  b.disabled = false;
+  await refrescar();
+});
 
 // ------------------------------------------------ guion
 const NOTAS = JSON.parse(localStorage.getItem("altiro_guion") || "{}");
