@@ -18,4 +18,5 @@ backend/eval/recorte_*.png
 informes/
 backend/data/cargas.csv
 backend/data/local.json
+backend/data/recetas_propias.json
 backend/data/ventas_cargadas.csv

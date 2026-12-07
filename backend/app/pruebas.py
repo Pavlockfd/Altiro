@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from . import archivos, catalogo, decisiones, inventario, lecturas, llm, local, resultados, riesgo, ventas
+from . import archivos, catalogo, decisiones, inventario, lecturas, llm, local, recetas, resultados, riesgo, ventas
 
 ACTIVO = os.getenv("MODO_PRUEBAS", "1") != "0"
 CATALOGO_EJEMPLO = riesgo.DATA / "ejemplos" / "catalogo_almacen_ejemplo.xlsx"
@@ -120,7 +120,8 @@ def reiniciar(que: list[str]) -> list[str]:
         hecho.append("decisiones")
     if "local" in que:
         local.borrar()
-        hecho.append("nombre del local")
+        recetas.borrar_todas()
+        hecho.append("nombre del local y recetas propias")
     if "ventas" in que:
         ventas.borrar()
         hecho.append("ventas cargadas")

@@ -1,10 +1,8 @@
 """Venta en el momento (pestaña Recibir y vender): cada venta baja el stock al tiro y se puede deshacer."""
-from datetime import date
-
 import pytest
 from fastapi.testclient import TestClient
 
-from app import catalogo, decisiones, inventario, lecturas, resultados, riesgo, ventas
+from app import catalogo, decisiones, inventario, lecturas, resultados, ventas
 from app.main import app
 
 HOY = "2026-12-04"

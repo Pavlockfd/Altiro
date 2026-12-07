@@ -56,7 +56,7 @@ const Escaner = (() => {
   // ---------------------------------------------------------------- aviso al reconocer: vibra y suena
   let audio = null;
   function avisar() {
-    navigator.vibrate?.(60);
+    if (typeof vibrar === "function") vibrar(60); else navigator.vibrate?.(60);
     try {
       const o = audio.createOscillator(), g = audio.createGain();
       o.frequency.value = 1320; g.gain.setValueAtTime(.12, audio.currentTime);

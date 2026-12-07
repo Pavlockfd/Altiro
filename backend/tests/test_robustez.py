@@ -1,6 +1,4 @@
 """Bloque B: límite por minuto de Gemini (429), datos que sobreviven a reinicios y decisiones guardadas."""
-from datetime import date
-
 import pytest
 from fastapi.testclient import TestClient
 

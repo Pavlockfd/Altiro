@@ -175,12 +175,14 @@ const Vistas = {
   columnas: (d, { formato = v => v, corto = formato, todas = true, clase = "" } = {}) => {
     const max = Math.max(1, ...d.map(x => x.valor));
     const mayor = d.reduce((m, x) => (x.valor > m.valor ? x : m), d[0] || { valor:0 });
-    return `<div class="columnas ${clase}" role="img" aria-label="${d.map(x => `${esc(x.leer ?? x.etiqueta)}: ${esc(formato(x.valor))}`).join(", ")}">
-      ${d.map((x, i) => `<button type="button" class="col ${x.destacada ? "destacada" : ""}" ${x.id ? `data-accion="ver-dia" data-id="${esc(x.id)}"` : ""}
-          data-tip="${esc(x.tip || `${x.leer ?? x.etiqueta}: ${formato(x.valor)}`)}">
+    // Grupo (no imagen): cada columna es un botón que se puede enfocar, así que lleva su propio nombre
+    return `<div class="columnas ${clase}" role="group" aria-label="${d.map(x => `${esc(x.leer ?? x.etiqueta)}: ${esc(formato(x.valor))}`).join(", ")}">
+      ${d.map((x, i) => { const tip = esc(x.tip || `${x.leer ?? x.etiqueta}: ${formato(x.valor)}`);
+        return `<button type="button" class="col ${x.destacada ? "destacada" : ""}" ${x.id ? `data-accion="ver-dia" data-id="${esc(x.id)}"` : ""}
+          data-tip="${tip}" aria-label="${tip}">
           <span class="col-valor ${x.valor ? "" : "cero"}">${todas || (x.valor && x === mayor) ? esc(corto(x.valor)) : ""}</span>
           ${x.valor ? `<span class="col-barra" style="height:${Math.max(4, Math.round(100 * x.valor / max))}%;--i:${i}"></span>` : ""}
-          <span class="col-etq">${esc(x.etiqueta)}</span></button>`).join("")}</div>`;
+          <span class="col-etq">${esc(x.etiqueta)}</span></button>`; }).join("")}</div>`;
   },
 
   // Barras horizontales ordenadas (nombre · barra · cifra), una sola serie.
@@ -624,8 +626,17 @@ const Vistas = {
       <div class="cartel-antes">${d.tipo_accion === "pack" ? "Por separado" : "Antes"} <s>${clp(d.precio_normal)}</s></div>
       <div class="cartel-hoy">HOY ${clp(d.precio_oferta)}</div>
       ${d.descuento ? `<div class="cartel-dcto">−${Math.round(d.descuento * 100)}%</div>` : ""}
-      <div class="cartel-pie">Ideal para consumir pronto · vence el ${esc(fechaLarga(d.vence))}</div>
+      <div class="cartel-pie">Oferta de hoy · hasta agotar stock</div>
     </div>`,
+  // ---------------------------------------------------------------- IDEAS DE RECETAS (Mi local)
+  recetasResumen: (clasicas, propias) => `Los mensajes a tus clientes llevan una idea de receta con lo que vendes
+    (por ejemplo, «Idea para hoy: tallarines a la boloñesa»). AlTiro ya trae <b>${clasicas} recetas clásicas</b>;
+    no tienes que hacer nada.${propias ? ` Tus recetas (${propias}) van primero.` : " Si quieres, agrega las tuyas: van primero."}`,
+  recetasPropias: lista => lista.map(r => `
+    <li><div><b>${esc(r.plato)}</b><small>${esc(r.usa.join(", "))}</small></div>
+      <button class="btn btn-sec btn-chico" data-borrar-receta="${esc(r.id)}"
+        aria-label="Borrar la receta ${esc(r.plato)}">Borrar</button></li>`).join(""),
+
   cartelNoEncontrado: () => Vistas.mensaje("error",
     "No hay un cartel aprobado para este lote. Aprueba el descuento o pack en «Hoy» y vuelve a intentarlo."),
 

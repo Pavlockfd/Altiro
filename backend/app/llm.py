@@ -447,17 +447,18 @@ def leer_codigo(imagen: bytes, media_type: str = "image/jpeg") -> str | None:
 
 
 def redactar_mensajes(lote: dict, accion: dict, precio_normal: int | None, local: dict | None = None,
-                      precio_oferta: int | None = None) -> dict:
+                      precio_oferta: int | None = None, idea: str | None = None) -> dict:
     """Textos listos para usar al aprobar una acción. La persona los envía o imprime; AlTiro no envía nada solo.
 
     descuento / pack: cartel + WhatsApp a suscritos con el precio aprobado.
     aviso: WhatsApp a suscritos (con el precio si hoy hay un descuento aprobado para ese lote, `precio_oferta`).
+    idea: línea de receta o antojo (recetas.py) que va en el WhatsApp, antes de la opción de darse de baja.
     """
     local = local or {}
     datos = {"producto": accion.get("producto_oferta") or lote["nombre"], "precio_normal": precio_normal,
              "precio_oferta": accion.get("precio_sugerido") or precio_oferta, "tipo_accion": accion["tipo"],
              "detalle": accion["detalle"], "vence": lote["fecha_vencimiento"],
-             "local": local.get("nombre") or ""}
+             "local": local.get("nombre") or "", "idea": idea}
     out = _plantilla(datos)
     # Datos sueltos para que la pantalla arme el cartel imprimible sin interpretar el texto
     out["datos"] = {k: datos[k] for k in ("producto", "precio_normal", "precio_oferta", "tipo_accion", "vence",
@@ -471,33 +472,23 @@ def _fmt(n) -> str:
     return f"${n:,.0f}".replace(",", ".")
 
 
-_NOMBRES_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-          "noviembre", "diciembre"]
-
-
-def _fecha_larga(iso: str) -> str:
-    try:
-        f = _date.fromisoformat(iso)
-    except (TypeError, ValueError):
-        return str(iso or "")
-    return f"{f.day} de {_NOMBRES_MES[f.month - 1]}"
-
-
 def _plantilla(d: dict) -> dict:
     p, tipo = d["precio_oferta"], d["tipo_accion"]
     donde = f"en {d['local']}" if d.get("local") else "en el almacén"
     baja = "Responde BAJA para no recibir más avisos."
+    if d.get("idea"):
+        baja = f"{d['idea']} {baja}"
     if tipo == "aviso":
         if p and d.get("precio_normal"):
             texto = (f"¡Hola! Hoy {donde}: {d['producto']} a {_fmt(p)} (antes {_fmt(d['precio_normal'])}), "
-                     f"hasta agotar stock 🛒 {baja}")
+                     f"hasta agotar stock. {baja}")
         else:
-            texto = (f"¡Hola! Hoy {donde} tenemos {d['producto']} para consumir pronto "
-                     f"(vence el {_fecha_larga(d['vence'])}). {baja}")
+            # El mensaje al cliente invita a comprar; no anuncia el vencimiento (la fecha va en el envase).
+            texto = f"¡Hola! Hoy {donde} te recomendamos {d['producto']}. {baja}"
         return {"whatsapp": texto}
     return {
         "whatsapp": f"¡Hola! Hoy {donde}: {d['producto']} a {_fmt(p)} (antes {_fmt(d['precio_normal'])}), "
-                    f"hasta agotar stock 🛒 {baja}",
-        "cartel": f"{d['producto']}\nAntes {_fmt(d['precio_normal'])} · HOY {_fmt(p)}\nIdeal para consumir pronto",
+                    f"hasta agotar stock. {baja}",
+        "cartel": f"{d['producto']}\nAntes {_fmt(d['precio_normal'])} · HOY {_fmt(p)}\nOferta de hoy · hasta agotar stock",
         "nombre_pack": "Pack del día" if d["tipo_accion"] == "pack" else None,
     }

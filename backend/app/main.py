@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import (barras, catalogo, decisiones, inventario, lecturas, llm, local, pruebas,  # noqa: E402
-               resultados, riesgo, seguridad, ventas)
+               recetas, resultados, riesgo, seguridad, ventas)
 
 # Textos con largo máximo: nadie puede guardar megas en un campo (llenaría el disco y la memoria)
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
@@ -222,25 +222,39 @@ def registrar_decision(d: Decision):
         # Lo que el motor estimaba al aprobar (con el precio sugerido): es estimación, se guarda como tal
         registro["estimado"] = {k: accion[k] for k in ("unidades_rescatadas", "merma_evitada", "ganancia_neta")}
     if d.decision in ("aprobada", "ajustada"):
-        registro["piezas"] = _piezas(lote, accion, dia)
+        registro["piezas"] = _piezas(lote, accion, dia, analisis)
     return decisiones.registrar(registro)
 
 
-def _piezas(lote: dict, accion: dict, dia: date) -> dict | None:
+def _idea(lote: dict, dia: date, analisis: dict | None) -> str | None:
+    """Idea de receta (o antojo) para el WhatsApp: con lo que vende el local, prefiriendo lo que también hay que mover."""
+    try:
+        prods = riesgo.cargar()["productos"]
+        catalogo = list(zip(prods["nombre"].astype(str), prods["categoria"].fillna("").astype(str)))
+        mover = {l["nombre"] for l in (analisis or {}).get("lotes", [])
+                 if l.get("nivel") in ("rojo", "amarillo") and l["lote_id"] != lote["lote_id"]}
+        return recetas.idea(lote["nombre"], catalogo, mover, f"{lote['lote_id']}|{dia.isoformat()}",
+                            lote.get("categoria") or "")
+    except Exception:   # la idea es un extra: si algo falla, el mensaje sale igual, sin ella
+        return None
+
+
+def _piezas(lote: dict, accion: dict, dia: date, analisis: dict | None = None) -> dict | None:
     """Textos listos al aprobar: cartel y WhatsApp (descuento, pack) o WhatsApp a suscritos (aviso).
     La persona los envía o imprime: AlTiro no envía nada por su cuenta."""
     precio = riesgo.cargar()["productos"].set_index("producto_id").loc[lote["producto_id"], "precio"]
     precio = None if precio != precio else int(precio)          # NaN: producto importado sin precio
     datos_local = local.leer()
+    idea = _idea(lote, dia, analisis) if accion["tipo"] in ("descuento", "pack", "aviso") else None
     if accion["tipo"] in ("descuento", "pack"):
-        return llm.redactar_mensajes(lote, accion, accion.get("precio_referencia") or precio, datos_local)
+        return llm.redactar_mensajes(lote, accion, accion.get("precio_referencia") or precio, datos_local, idea=idea)
     if accion["tipo"] == "aviso":
         # Si hoy se aprobó un descuento para este lote, el aviso lo menciona con ese precio
         oferta = None
         for x in decisiones.listar():
             if (x["lote_id"], x["accion_tipo"], x.get("hoy")) == (lote["lote_id"], "descuento", dia.isoformat()):
                 oferta = (x.get("precio_final") or x.get("precio_sugerido")) if x["decision"] != "descartada" else None
-        return llm.redactar_mensajes(lote, accion, precio, datos_local, precio_oferta=oferta)
+        return llm.redactar_mensajes(lote, accion, precio, datos_local, precio_oferta=oferta, idea=idea)
     return None
 
 
@@ -262,6 +276,33 @@ def leer_local():
 @app.put("/api/local")
 def guardar_local(d: DatosLocal):
     return local.guardar(d.model_dump())
+
+
+class RecetaNueva(BaseModel):
+    plato: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=60)]
+    ingredientes: Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]],
+                            Field(min_length=1, max_length=recetas.MAX_INGREDIENTES)]
+
+
+@app.get("/api/recetas")
+def listar_recetas():
+    """Cuántos clásicos trae AlTiro y las recetas que agregó el local (opcional; tienen prioridad)."""
+    return recetas.resumen()
+
+
+@app.post("/api/recetas")
+def agregar_receta(r: RecetaNueva):
+    try:
+        return recetas.agregar(r.plato, r.ingredientes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/recetas/{receta_id}")
+def borrar_receta(receta_id: Annotated[str, RutaParam(pattern=r"^[0-9a-f]{10}$")]):
+    if not recetas.borrar(receta_id):
+        raise HTTPException(404, "Esa receta ya no está.")
+    return {"ok": True}
 
 
 @app.get("/cartel", include_in_schema=False)

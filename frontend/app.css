@@ -73,6 +73,13 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .avance-continuo i { display:block; height:100%; background:var(--marca); }
 .avance-texto { margin:0; min-height:36px; display:flex; align-items:center; font-size:13.5px; color:var(--muted); }
 #guia > .ok, #guia > .info, #guia > .error { margin:4px var(--lado) 6px; }
+/* la tarea, encerrada en una tarjeta (como "Tu Tienda" de abajo): avance, producto, cifras y fichas juntos.
+   Sin transform en la tarjeta: la base de la decisión, que va dentro de #guia, sigue fija abajo. */
+.tarea-caja { padding:14px 16px 2px; }
+.tarea-caja .guia-resumen { padding:0; }
+.tarea-caja .tarea { padding-top:2px; }
+.tarea-caja .tarea-info { padding:0; margin-bottom:16px; }
+.tarea-caja #guia > :is(.ok, .info, .error) { margin:4px 0 14px; }
 
 /* ================================================== Hoy: la tarea (una a la vez) */
 /* En celular la tarea ocupa la pantalla: arriba lo que pasa, abajo la base negra con la decisión */
@@ -739,3 +746,17 @@ h1 { font-size:25px; }
 @media (prefers-reduced-motion: reduce) {
   #vista-resultados :is(.col-barra, .bo-barra, .med-relleno) { animation:none; }
 }
+
+/* Ideas de recetas (Mi local): los clásicos vienen incluidos; las del local son opcionales */
+#recetas h3 .opcional { font-weight:500; font-size:.8em; color:var(--muted); }
+.recetas-lista { list-style:none; margin:10px 0 0; padding:0; }
+.recetas-lista:empty { display:none; }
+.recetas-lista li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0;
+  border-top:1px solid var(--line-suave); }
+.recetas-lista li > div { min-width:0; }
+.recetas-lista li b { display:block; overflow-wrap:anywhere; }
+.recetas-lista li small { display:block; color:var(--muted); overflow-wrap:anywhere; }
+.recetas-lista li .btn { flex:none; }
+.receta-nueva { margin-top:12px; }
+.form-receta { display:grid; grid-template-columns:1fr 2fr; gap:10px; margin:14px 0 12px; }
+@media (max-width:560px) { .form-receta { grid-template-columns:1fr; } }

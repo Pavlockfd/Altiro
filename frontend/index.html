@@ -68,8 +68,11 @@
 
     <!-- La guía del día: una tarea a la vez, con la decisión siempre a la vista (abajo, sobre la navegación) -->
     <h2 class="solo-lector">Qué hacer hoy</h2>
-    <div class="guia-resumen" id="guiaResumen">Cargando…</div>
-    <div id="guia" aria-live="polite"></div>
+    <!-- la tarea va en una tarjeta: el avance (las rayas y "Tarea 1 de N") y la tarea se leen como un solo bloque -->
+    <div class="card tarea-caja">
+      <div class="guia-resumen" id="guiaResumen">Cargando…</div>
+      <div id="guia" aria-live="polite"></div>
+    </div>
 
     <!-- Al bajar: cómo está la tienda, lo que viene en la semana y las listas completas -->
     <div class="hoy-abajo">
@@ -236,6 +239,23 @@
         <button class="btn btn-sec" id="localGuardar">Guardar</button>
       </div>
       <div id="localEstado"></div>
+    </div>
+
+    <!-- Opcional: AlTiro ya trae los clásicos; el local puede sumar los suyos (tienen prioridad) -->
+    <div class="card" id="recetas">
+      <h3>Ideas de recetas <span class="opcional">· opcional</span></h3>
+      <p class="leido" id="recetasResumen">Los mensajes a tus clientes llevan una idea de receta con lo que vendes.</p>
+      <ul class="recetas-lista" id="recetasLista"></ul>
+      <details class="receta-nueva">
+        <summary>Agregar una receta mía</summary>
+        <div class="form-receta">
+          <label class="campo">Plato <input type="text" id="recetaPlato" maxlength="60" placeholder="Ej. Pan amasado con palta"></label>
+          <label class="campo">Ingredientes que vendes, separados por coma
+            <input type="text" id="recetaIngredientes" maxlength="330" placeholder="Ej. pan amasado, palta, tomate"></label>
+        </div>
+        <button class="btn btn-sec" id="recetaGuardar">Guardar receta</button>
+      </details>
+      <div id="recetaEstado" aria-live="polite"></div>
     </div>
 
     <div class="card">

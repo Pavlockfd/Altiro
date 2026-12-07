@@ -13,7 +13,7 @@ function mostrarVista() {
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activa", a.dataset.vista === vista));
   moverPildora();
   if (vista === "hoy") { cargarTablero(); pintarBienvenida(); }
-  if (vista === "catalogo") { pintarCatalogo(); cargarLocal(); pintarVentas(); }
+  if (vista === "catalogo") { pintarCatalogo(); cargarLocal(); pintarRecetas(); pintarVentas(); }
   if (vista === "resultados") { cargarTablero(); pintarResultados(); }
   if (vista === "cargar" && !$("#modoVender").hidden) pintarVentasHoy();
   window.scrollTo(0, 0);
@@ -40,7 +40,7 @@ function moverPildora() {
   pildora.style.width = r.width + "px";
   pildora.style.transform = `translate(${r.left - n.left}px, ${r.top - n.top}px)`;
   if (primera) requestAnimationFrame(() => requestAnimationFrame(() => pildora.classList.remove("sin-animar")));
-  else navigator.vibrate?.(6);    // un toque mínimo al cambiar de pestaña, donde el celular lo permite
+  else vibrar(6);    // un toque mínimo al cambiar de pestaña, donde el celular lo permite
 }
 addEventListener("resize", () => {
   if (!pildora) return;
@@ -496,7 +496,7 @@ function mostrarModo(modo) {
 document.querySelector(".modos").addEventListener("click", e => {
   const b = e.target.closest("[data-modo]");
   if (!b || b.getAttribute("aria-selected") === "true") return;
-  navigator.vibrate?.(6);
+  vibrar(6);
   mostrarModo(b.dataset.modo);
 });
 
@@ -555,6 +555,39 @@ $("#localGuardar").addEventListener("click", async () => {
       body:JSON.stringify({ nombre:$("#localNombre").value }) });
     $("#localEstado").innerHTML = Vistas.localGuardado();
   } catch (err) { $("#localEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+});
+
+// ================================================== IDEAS DE RECETAS (en Mi local, opcional)
+async function pintarRecetas() {
+  const r = await api("/api/recetas").catch(() => null);
+  if (!r) return;
+  $("#recetasResumen").innerHTML = Vistas.recetasResumen(r.clasicas, r.propias.length);
+  $("#recetasLista").innerHTML = Vistas.recetasPropias(r.propias);
+}
+$("#recetaGuardar").addEventListener("click", async () => {
+  const plato = $("#recetaPlato").value.trim();
+  const ingredientes = $("#recetaIngredientes").value.split(",").map(x => x.trim()).filter(Boolean);
+  const error = plato.length < 3 ? "Escribe el nombre del plato."
+    : !ingredientes.length ? "Anota al menos un ingrediente que vendas."
+    : ingredientes.length > 8 ? "Hasta 8 ingredientes por receta."
+    : ingredientes.some(x => x.length > 40) ? "Cada ingrediente, en pocas palabras (hasta 40 letras)." : "";
+  if (error) { $("#recetaEstado").innerHTML = Vistas.mensaje("error", esc(error)); return; }
+  try {
+    await api("/api/recetas", { method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ plato, ingredientes }) });
+    $("#recetaPlato").value = $("#recetaIngredientes").value = "";
+    $("#recetaEstado").innerHTML = Vistas.mensaje("ok", `Guardada: «${esc(plato)}». Se usará en los mensajes cuando calce.`);
+    pintarRecetas();
+  } catch (err) { $("#recetaEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
+});
+$("#recetasLista").addEventListener("click", async e => {
+  const b = e.target.closest("[data-borrar-receta]");
+  if (!b) return;
+  try {
+    await api(`/api/recetas/${encodeURIComponent(b.dataset.borrarReceta)}`, { method:"DELETE" });
+    $("#recetaEstado").innerHTML = Vistas.mensaje("ok", "Receta borrada.");
+    pintarRecetas();
+  } catch (err) { $("#recetaEstado").innerHTML = Vistas.mensaje("error", esc(err.message)); }
 });
 
 // ================================================== VENTAS (en Mi local)

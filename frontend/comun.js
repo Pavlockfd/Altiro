@@ -14,6 +14,12 @@ const fechaLarga = iso => iso ? new Date(iso + "T12:00").toLocaleDateString("es-
 // Abre WhatsApp con el texto listo. Sin número, la persona elige el chat o su lista de difusión.
 const enlaceWhatsApp = (texto, numero = "") => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 
+// Vibración corta, solo si la persona ya tocó la página: el navegador la bloquea (y lo anota como error)
+// si se pide antes, por ejemplo al abrir la app directo en una pestaña.
+function vibrar(ms) {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  navigator.vibrate?.(ms);
+}
 async function api(url, opciones) {
   const resp = await fetch(url, opciones);
   const datos = await resp.json().catch(() => ({}));

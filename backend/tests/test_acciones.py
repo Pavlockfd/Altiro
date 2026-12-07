@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import barras, catalogo, decisiones, inventario, lecturas, local, resultados
+from app import barras, catalogo, decisiones, inventario, lecturas, local, recetas, resultados
 from app.main import app
 
 HOY = "2026-12-04"
@@ -18,7 +18,8 @@ def cliente(monkeypatch, tmp_path):
                                     (inventario, "ARCHIVO_CIERRES", "cierres.csv"),
                                     (catalogo, "ARCHIVO_IMPORTADO", "catalogo_importado.csv"),
                                     (resultados, "ARCHIVO_CARGAS", "cargas.csv"),
-                                    (local, "ARCHIVO_LOCAL", "local.json")]:
+                                    (local, "ARCHIVO_LOCAL", "local.json"),
+                                    (recetas, "ARCHIVO_PROPIAS", "recetas_propias.json")]:
         monkeypatch.setattr(modulo, nombre, tmp_path / archivo)
     monkeypatch.setattr(barras, "BUSCAR_EXTERNO", False)
     return TestClient(app)
@@ -154,3 +155,41 @@ def test_excel_danado_da_un_mensaje_entendible(cliente):
 def test_fecha_de_vencimiento_absurda(cliente):
     r = cliente.post("/api/lotes", json={"producto_id": "P001", "fecha": "2099-12-20", "cantidad": 3, "hoy": HOY})
     assert r.status_code == 400 and "5 años" in r.json()["detail"]
+
+
+def test_whatsapp_no_dice_que_vence(cliente):
+    # Al cliente se le invita a comprar; el vencimiento no se anuncia (la fecha va en el envase)
+    for tipo in ("descuento", "aviso"):
+        lote, _ = _lote_con(cliente, tipo)
+        p = _aprobar(cliente, lote, tipo)
+        assert "venc" not in p["whatsapp"].lower() and "pronto" not in p["whatsapp"].lower()
+        assert "venc" not in (p.get("cartel") or "").lower()
+
+
+def test_receta_propia_entra_al_whatsapp(cliente):
+    lote, _ = _lote_con(cliente, "descuento")
+    plato = "Mi especial de la casa"
+    r = cliente.post("/api/recetas", json={"plato": plato, "ingredientes": [lote["nombre"].split(" (")[0]]})
+    assert r.status_code == 200 and r.json()["plato"] == plato
+    assert cliente.get("/api/recetas").json()["propias"][0]["plato"] == plato
+    texto = _aprobar(cliente, lote, "descuento")["whatsapp"]
+    assert "Idea para hoy: mi especial de la casa." in texto and texto.endswith("Responde BAJA para no recibir más avisos.")
+    rid = cliente.get("/api/recetas").json()["propias"][0]["id"]
+    assert cliente.delete(f"/api/recetas/{rid}").status_code == 200
+    assert cliente.get("/api/recetas").json()["propias"] == []
+    assert cliente.delete(f"/api/recetas/{rid}").status_code == 404
+
+
+def test_receta_propia_se_valida(cliente):
+    assert cliente.post("/api/recetas", json={"plato": "ab", "ingredientes": ["tomate"]}).status_code == 422
+    assert cliente.post("/api/recetas", json={"plato": "Ensalada", "ingredientes": []}).status_code == 422
+    assert cliente.post("/api/recetas", json={"plato": "Ensalada", "ingredientes": ["x"] * 9}).status_code == 422
+    assert cliente.delete("/api/recetas/../local").status_code in (404, 405, 422)
+
+
+def test_whatsapp_sin_emojis(cliente):
+    import re
+    emoji = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
+    for tipo in ("descuento", "aviso"):
+        lote, _ = _lote_con(cliente, tipo)
+        assert not emoji.search(_aprobar(cliente, lote, tipo)["whatsapp"])
