@@ -1,0 +1,30 @@
+# Despliegue en Render (render.com → New → Blueprint → este repo).
+# Modo demo para los jueces: al partir sin datos carga solo el catálogo y el historial de ejemplo.
+# En el plan gratis el disco no se guarda: cada reinicio o actualización deja la demo como nueva.
+services:
+  - type: web
+    name: altiro
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.servidor --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ALTIRO_PROXY          # Render pone un proxy HTTPS delante (X-Forwarded-For / -Proto)
+        value: "1"
+      - key: ALTIRO_HOSTS          # la dirección que Render le dé al servicio (cámbiala si es otra)
+        value: altiro.onrender.com
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_MAX_DIARIO
+        value: "400"
+      - key: GEMINI_API_KEY        # secreta: Render la pide al crear el servicio, no va en GitHub
+        sync: false
