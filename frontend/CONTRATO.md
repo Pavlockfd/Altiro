@@ -138,3 +138,15 @@ Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`).
 1. `cd backend && pytest -q` (prueba la API y las reglas).
 2. Abrir `http://localhost:8000/demo` y recorrer los **casos**: cada caso dice qué debería pasar.
    Con la IA **simulada** no se gasta cuota y sirve cualquier foto.
+
+## 4. Marca
+
+- Los colores de la marca se definen **solo** en `comun.css` (`:root`): `--marca` (#037248, botón principal,
+  pestaña activa, progreso), `--marca-hover`, `--marca-profundo` (#0A3A2A, panel de la decisión, menú y globos) y
+  `--marca-acento` (#79CB58). Fondo, cabecera y tarjetas en blanco neutro (#FFFFFF); líneas en gris neutro (#E5E5E5).
+  Sin tonos crema ni beige.
+- Rojo, ámbar y verde de estado (`--rojo`, `--amarillo`, `--verde` y sus fondos) indican urgencia: no se cambian por marca.
+- La pegatina de oferta es amarilla (`--pegatina`) y su letra se mide con `--peg`, para no cruzar el punteado.
+- El logo es `/static/marca/logo.svg`, sin deformar, a 32 px de alto y con `alt="AlTiro"`. En `/entrar` va incrustado,
+  porque esa página se abre sin sesión.
+- En PC (≥ 1024 px) el panel de la decisión va plegado abajo a la derecha: `#panelAsa` lo abre y lo cierra.

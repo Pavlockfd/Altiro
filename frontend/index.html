@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:,">  <!-- sin ícono por ahora (lo define diseño); evita un error 404 en la consola -->
+<link rel="icon" href="/static/marca/simbolo.svg" type="image/svg+xml">
+<link rel="icon" href="/static/marca/icono-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/static/marca/icono-180.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>AlTiro · perecibles que se venden a tiempo</title>
@@ -16,7 +18,7 @@
   (lista completa en CONTRATO.md).
 -->
 <header>
-  <h1>AlTiro <small>Minimarket demo · datos sintéticos</small></h1>
+  <h1><a href="#hoy" class="logo"><img src="/static/marca/logo.svg" alt="AlTiro" width="122" height="32" class="logo-img"></a> <small>Minimarket demo · datos sintéticos</small></h1>
   <!-- Siempre abajo, al alcance del pulgar (en pantallas anchas, centrada) -->
   <nav aria-label="Secciones">
     <a href="#hoy" data-vista="hoy"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"
@@ -250,6 +252,8 @@
     </div>
   </section>
 </main>
+<!-- en PC el panel de la decisión va plegado abajo a la derecha: esta pestaña lo abre y lo cierra (app.js) -->
+<button type="button" class="panel-asa" id="panelAsa" aria-expanded="false" hidden></button>
 
 <script src="/static/comun.js"></script>
 <script src="/static/vistas.js"></script>

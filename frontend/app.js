@@ -503,7 +503,10 @@ const catAbiertos = new Set();   // productos con sus lotes a la vista (se manti
 let catVenc = {};
 function pintarFilasCatalogo() {
   const q = $("#catBuscar").value;
-  const lista = q.trim() ? Catalogo.buscar(q, 200) : Catalogo.lista.slice(-200).reverse();
+  // sin búsqueda: primero lo que vence antes; al final, lo que no tiene stock (por nombre)
+  const venc = p => catVenc[p.producto_id]?.dias_restantes ?? Infinity;
+  const lista = q.trim() ? Catalogo.buscar(q, 200)
+    : [...Catalogo.lista].sort((a, b) => venc(a) - venc(b) || a.nombre.localeCompare(b.nombre, "es")).slice(0, 200);
   $("#catTabla").innerHTML = lista.map(p => Vistas.filaCatalogo(p, catVenc[p.producto_id],
                                                                 catAbiertos.has(p.producto_id))).join("");
 }
@@ -547,6 +550,34 @@ async function importar(confirmar) {
     caja.innerHTML = Vistas.vistaPrevia(archivoCatalogo.name, r);
   } catch (err) { caja.innerHTML = Vistas.mensaje("error", esc(err.message)); }
 }
+
+// ================================================== panel plegable en PC
+// En pantallas anchas la decisión (la base de Hoy y "Crear lote") no ocupa todo el ancho: va como una pestaña chica
+// abajo a la derecha que se abre con un clic. En celular la base sigue siempre a la vista (la pestaña no se muestra).
+const panelAsa = $("#panelAsa");
+const basesVisibles = () => [...document.querySelectorAll(".base")]
+  .filter(b => b.closest("section[data-vista]:not([hidden])") && !b.closest("[hidden]"));
+function pintarAsa() {
+  const b = basesVisibles()[0], abierto = document.body.classList.contains("panel-abierto");
+  panelAsa.hidden = !b;
+  if (!b) return;
+  const titulo = b.querySelector(".rec-titulo")?.textContent.trim() || b.querySelector(".btn")?.textContent.trim() || "Qué hacer";
+  const oferta = b.querySelector(".pegatina b")?.textContent.trim();
+  panelAsa.setAttribute("aria-expanded", String(abierto));
+  panelAsa.innerHTML = abierto ? `<span>Ocultar</span>${ICONO.flecha}`
+    : `<span>${esc(titulo)}</span>${oferta ? `<b class="asa-oferta">${esc(oferta)}</b>` : ""}${ICONO.flecha}`;
+}
+function abrirPanel(abrir) {
+  document.body.classList.toggle("panel-abierto", abrir);
+  pintarAsa();
+}
+panelAsa.addEventListener("click", () => abrirPanel(!document.body.classList.contains("panel-abierto")));
+let asaPendiente = false;
+new MutationObserver(() => {
+  if (asaPendiente) return;
+  asaPendiente = true;
+  requestAnimationFrame(() => { asaPendiente = false; pintarAsa(); });
+}).observe($("main"), { childList:true, subtree:true, attributes:true, attributeFilter:["hidden"] });
 
 // ================================================== inicio
 mostrarVista();

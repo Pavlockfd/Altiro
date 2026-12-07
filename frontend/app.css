@@ -7,20 +7,20 @@
    de contenido). Se usa en elementos que ocupan todo el ancho, para que el % sea el de la pantalla. */
 :root { --lado:max(20px, calc(50% - 560px)); }
 header { padding:0 var(--lado); min-height:56px; display:flex; align-items:center; }
-h1 { flex:1; display:flex; align-items:baseline; gap:10px; }
+h1 { flex:1; display:flex; align-items:center; gap:10px; }
 h1 small { margin-left:auto; font-size:12.5px; font-weight:400; letter-spacing:0; color:var(--muted); }
 
-/* navegación negra abajo, al alcance del pulgar, en todas las pantallas */
+/* navegación verde profundo abajo, al alcance del pulgar, en todas las pantallas */
 :root { --nav-alto:76px; }
-nav { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--ink);
+nav { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--marca-profundo);
       padding:8px max(8px, calc(50% - 280px)) 12px; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; }
-nav a { min-height:56px; color:#bdbdbd; text-decoration:none; display:flex; flex-direction:column; align-items:center;
+nav a { min-height:56px; color:rgba(255,255,255,.78); text-decoration:none; display:flex; flex-direction:column; align-items:center;
         justify-content:flex-start; gap:4px; padding-top:2px; border-radius:12px; font-size:12px; font-weight:600;
         line-height:1.1; text-align:center; }
 nav .ic { width:56px; height:30px; border-radius:15px; display:grid; place-items:center; }
 nav .ic svg { display:block; }
 nav a:hover, nav a.activa { color:#fff; }
-nav a.activa .ic { background:#fff; color:var(--ink); }   /* blanco, como el botón principal de la base */
+nav a.activa .ic { background:var(--marca); color:#fff; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35); }
 nav a:focus-visible { outline-color:#fff; outline-offset:-2px; }
 main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 :is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo, #modoRecibir, #modoVender) > * { margin-left:calc(var(--lado) - 8px);
@@ -34,9 +34,9 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .guia-resumen { padding:6px 8px 0; }
 .avance { display:flex; gap:3px; }
 .avance i { flex:1; height:4px; border-radius:2px; background:#dcdcdc; }
-.avance i.si { background:var(--ink); }
+.avance i.si { background:var(--marca); }
 .avance-continuo { height:4px; border-radius:2px; background:#dcdcdc; overflow:hidden; }
-.avance-continuo i { display:block; height:100%; background:var(--ink); }
+.avance-continuo i { display:block; height:100%; background:var(--marca); }
 .avance-texto { margin:0; min-height:36px; display:flex; align-items:center; font-size:13.5px; color:var(--muted); }
 #guia > .ok, #guia > .info, #guia > .error { margin:4px var(--lado) 6px; }
 
@@ -80,7 +80,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .ficha::after { content:none; }
 .ficha:hover { border-color:var(--ink); }
 /* ficha abierta: negra */
-.ficha-det[open] > .ficha, .tarea:has(.js-conteo:not(:empty)) .ficha-contar { background:var(--ink); border-color:var(--ink); color:#fff; }
+.ficha-det[open] > .ficha, .tarea:has(.js-conteo:not(:empty)) .ficha-contar { background:var(--marca); border-color:var(--marca); color:#fff; }
 /* lo que abre cada ficha va debajo de la fila (Contar abre su formulario en .js-conteo) */
 .panel { display:none; background:#fff; border:1px solid var(--line-suave); box-shadow:var(--sombra); border-radius:18px; padding:16px; margin-top:12px; }
 .tarea:has(.det-porque[open]) .panel-porque, .tarea:has(.det-comparar[open]) .panel-comparar { display:block; }
@@ -102,7 +102,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 
 /* la base negra: la decisión, siempre a la vista, pegada encima de la navegación y de borde a borde.
    Lo de arriba se desplaza por detrás. En pantallas anchas, su contenido no pasa de 720 px. */
-.base { background:var(--ink); color:#fff; border-radius:24px 24px 0 0; margin:0; position:fixed; left:0; right:0;
+.base { background:var(--marca-profundo); color:#fff; border-radius:24px 24px 0 0; margin:0; position:fixed; left:0; right:0;
         bottom:var(--nav-alto); z-index:15; padding:22px var(--lado) 14px; }
 .base > .base-acciones:first-child > .btn-principal { margin-top:0; }   /* sin texto arriba (después de aprobar) */
 /* espacio al final para que lo último se pueda leer sobre la base */
@@ -110,32 +110,41 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 #vista-cargar { padding-bottom:150px; }
 @media (min-width: 641px) { #vista-hoy:has(#guia .base) { padding-bottom:300px; } }
 .base :focus-visible { outline-color:#fff; }
-.base .rec-titulo { margin:0; font-size:13.5px; font-weight:600; color:#a9a9a9; }
+.base .rec-titulo { margin:0; font-size:13.5px; font-weight:600; color:rgba(255,255,255,.75); }
 .base .rec-texto { margin:8px 0 0; font-size:21px; line-height:1.26; font-weight:700; letter-spacing:-.02em; }
-.base .rec-gana { margin:8px 0 0; font-size:15px; line-height:1.4; color:#cfcfcf; }
+.base .rec-gana { margin:8px 0 0; font-size:15px; line-height:1.4; color:rgba(255,255,255,.86); }
 .base .rec-gana b { color:#fff; }
-/* descuento y pack: la pegatina de oferta, pegada al borde de la base (amarilla, texto negro: contraste alto).
-   Va arriba a la derecha de la columna de la base, para no tapar el texto. */
-:root { --pegatina:#ffd23f; }
-.pegatina { position:absolute; top:-82px; right:max(var(--lado), calc(100% - var(--lado) - 720px)); width:124px; height:124px;
+/* descuento y pack: la pegatina de oferta, dentro de la base arriba a la derecha (amarilla, texto tinta: contraste alto).
+   El texto de la base deja su espacio: no tapa ningún texto ni botón. */
+:root { --pegatina:#ffd23f; --peg:112px; }
+.pegatina { position:absolute; top:16px; right:max(var(--lado), calc(100% - var(--lado) - 720px)); width:var(--peg); height:var(--peg);
             border-radius:50%; background:var(--pegatina); color:var(--ink); display:flex; flex-direction:column;
             align-items:center; justify-content:center; transform:rotate(-11deg); box-shadow:0 3px 0 rgba(0,0,0,.18);
             pointer-events:none; }
-.pegatina::after { content:""; position:absolute; inset:7px; border-radius:50%; border:1.5px dashed rgba(20,20,20,.5); }
-.pegatina b { font-size:37px; line-height:1; font-weight:900; letter-spacing:-.045em; }
-.pegatina span { margin-top:5px; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+/* se pega al aparecer y después se balancea apenas, cada tanto (sin movimiento si el sistema lo pide) */
+.pegatina { animation:pegar .45s cubic-bezier(.2,1.6,.4,1) both, balanceo 6s ease-in-out .8s infinite; }
+@keyframes pegar { from { opacity:0; transform:rotate(-24deg) scale(1.25); } to { opacity:1; transform:rotate(-11deg) scale(1); } }
+@keyframes balanceo { 0%, 80%, 100% { transform:rotate(-11deg); } 86% { transform:rotate(-6deg) scale(1.03); }
+                      92% { transform:rotate(-13deg); } }
+@media (prefers-reduced-motion: reduce) { .pegatina { animation:none; } }
+/* el punteado va pegado al borde y la letra se mide con el tamaño de la pegatina: nunca se cruzan */
+.pegatina::after { content:""; position:absolute; inset:calc(var(--peg) * .045); border-radius:50%; border:1.5px dashed rgba(20,20,20,.45); }
+.base:has(.pegatina) .base-texto { padding-right:calc(var(--peg) + 14px); min-height:calc(var(--peg) - 6px); }
+.pegatina b { font-size:calc(var(--peg) * .28); line-height:1; font-weight:900; letter-spacing:-.04em; }
+.pegatina span { margin-top:calc(var(--peg) * .035); font-size:calc(var(--peg) * .088); line-height:1; font-weight:800;
+                 letter-spacing:.03em; text-transform:uppercase; }
 .base .btn { background:#fff; border-color:#fff; color:var(--ink); }
 .base .btn:hover { background:#e6e6e6; }
-.base .btn:disabled { background:#2e2e2e; border-color:#2e2e2e; color:#8c8c8c; }
+.base .btn:disabled { background:rgba(255,255,255,.12); border-color:transparent; color:rgba(255,255,255,.55); }
 .btn-principal { width:100%; min-height:56px; margin-top:18px; justify-content:space-between; padding:0 18px;
                  font-size:16.5px; text-align:left; }
 .base .js-salida > * { margin:0 0 12px; }
 /* bajo el principal: "No" y "Más tarde", lado a lado, con borde */
 .base-botones { display:flex; gap:10px; margin-top:10px; }
 .base .base-botones > .btn { flex:1 1 0; min-width:0; min-height:52px; padding:8px; gap:6px; background:transparent;
-                             border-color:#6b6b6b; color:#fff; font-size:14.5px; line-height:1.15; }
-.base .base-botones > .btn:hover { background:#262626; border-color:#fff; }
-.base .base-botones > .btn:disabled { background:transparent; border-color:#3a3a3a; color:#7a7a7a; }
+                             border-color:rgba(255,255,255,.5); color:#fff; font-size:14.5px; line-height:1.15; }
+.base .base-botones > .btn:hover { background:rgba(255,255,255,.1); border-color:#fff; }
+.base .base-botones > .btn:disabled { background:transparent; border-color:rgba(255,255,255,.2); color:rgba(255,255,255,.5); }
 
 /* retirar un vencido: los dos números, arriba */
 .form-retiro { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:20px 0 0; }
@@ -201,9 +210,9 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
          text-align:center; box-shadow:inset 0 0 0 1.5px var(--s-calma); }
 .dia-u.cero { box-shadow:none; color:var(--muted); font-weight:500; }
 .semana .col.dia.destacada .dia-u { background:var(--s-bota); color:#fff; box-shadow:none; }
-.semana .col.dia.es-hoy { background:var(--ink); color:#fff; }
-.semana .col.dia.es-hoy .dia-sem { color:#cfcfcf; }
-.semana .col.dia.es-hoy .dia-u:not(.cero) { box-shadow:inset 0 0 0 1.5px #8c8c8c; }
+.semana .col.dia.es-hoy { background:var(--marca); color:#fff; }
+.semana .col.dia.es-hoy .dia-sem { color:#fff; }
+.semana .col.dia.es-hoy .dia-u:not(.cero) { box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7); }
 
 /* grupo blanco con desplegables en filas */
 .plegables { padding:0 16px; }
@@ -216,7 +225,8 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 
 /* lista de lotes (dentro de "Ver todas las tareas") */
 .lote { padding:16px 0; border-top:1px solid var(--line-suave); }
-.top { display:flex; justify-content:space-between; align-items:baseline; gap:4px 12px; flex-wrap:wrap; }
+/* nombre arriba y el estado debajo, ambos a la izquierda: así "Atención" calza en la misma columna en todas las filas */
+.top { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
 .top strong { font-size:16px; }
 .top > span { display:inline-flex; flex-wrap:wrap; gap:0 6px; font-size:13.5px; }
 .lote .exp { font-size:14.5px; margin:6px 0 4px; }
@@ -261,7 +271,7 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 .paso-cuerpo h3 { margin:3px 0 14px; }
 .paso-cuerpo h3 label { cursor:pointer; }
 /* paso listo: punto negro con visto */
-.paso.listo .paso-num { background:var(--ink); color:transparent; box-shadow:none; }
+.paso.listo .paso-num { background:var(--marca); color:transparent; box-shadow:none; }
 .paso.listo .paso-num::after { content:""; position:absolute; left:10px; top:6px; width:6px; height:11px;
                                border:solid #fff; border-width:0 3px 3px 0; transform:rotate(45deg); }
 /* los pasos que vienen después del actual van en gris (igual se pueden usar) */
@@ -339,7 +349,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
          background:var(--fondo-suave); }
 .modos button { font:inherit; font-weight:600; min-height:44px; border:0; border-radius:11px; background:none;
                 color:var(--texto2); cursor:pointer; }
-.modos button[aria-selected="true"] { background:var(--ink); color:#fff; }
+.modos button[aria-selected="true"] { background:var(--marca); color:#fff; }
 .fila-campo .campo.campo-unidades { flex:0 1 110px; }#vista-catalogo .card > label.btn { margin:4px 0; }
 .venta-manual { margin-top:14px; border-top:1px solid var(--line-suave); padding-top:4px; }
 .venta-manual > * + * { margin-top:10px; }
@@ -360,7 +370,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 
 /* ================================================== Gráficos (colores de datos validados para daltonismo sobre
    blanco y #f4f4f4; nunca van solos: siempre leyenda, cifra o texto) */
-:root { --s-vende:#2f5fd0; --s-salva:#00866f; --s-bota:#d7261e; --s-calma:#858075; }
+:root { --s-vende:#2f5fd0; --s-salva:#00866f; --s-bota:#d7261e; --s-calma:#858585; }
 .seg-bar { display:flex; gap:2px; height:24px; }
 .seg { display:flex; align-items:center; justify-content:center; min-width:4px; border-radius:5px; color:#fff;
        font-size:12.5px; font-weight:700; cursor:default; }
@@ -428,7 +438,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 
 .vacio { background:var(--fondo-suave); border-radius:14px; padding:18px; text-align:center; color:var(--muted); font-size:14px; }
 
-.globo { position:absolute; z-index:50; max-width:260px; background:var(--ink); color:#fff; font-size:13px; line-height:1.35;
+.globo { position:absolute; z-index:50; max-width:260px; background:var(--marca-profundo); color:#fff; font-size:13px; line-height:1.35;
          padding:7px 11px; border-radius:10px; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.18); }
 
 /* ================================================== pantallas más anchas */
@@ -437,9 +447,8 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base, .acc.recomendada { padding-top:16px; }
   .base .rec-texto { font-size:18px; }
   .base .rec-gana { font-size:14px; }
-  .base .pegatina { width:100px; height:100px; top:-62px; }
-  .base .pegatina b { font-size:30px; }
-  .base .pegatina span { font-size:10.5px; }
+  .base .pegatina { --peg:92px; top:12px; }
+  .base:has(.pegatina) { --peg:92px; }
   .btn-principal { margin-top:12px; min-height:52px; }
 }
 /* si la tarea no cabe en la pantalla, la base fija taparía la cifra: va a continuación del contenido
@@ -458,10 +467,9 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .base .rec-gana { margin-top:6px; }
   .btn-principal { margin-top:14px; }
   .base-botones { margin-top:8px; }
-  /* la pegatina entra más en la base: arriba no tapa las fichas, abajo no toca el texto */
-  .pegatina { width:108px; height:108px; top:-64px; }
-  .pegatina b { font-size:32px; }
-  .pegatina span { font-size:11px; }
+  /* pegatina más chica en celular; el texto de la base le deja su espacio */
+  .base:has(.pegatina) { --peg:92px; }
+  .pegatina { top:14px; }
 }
 /* celular angosto: las tres fichas en una sola fila */
 @media (max-width: 380px) {
@@ -483,7 +491,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 .recorrido-cabeza .leido { font-size:13px; }
 .recorrido-cabeza .btn-link { font-size:14px; }
 .recorrido-avance { height:4px; background:var(--line-suave); border-radius:2px; overflow:hidden; }
-.recorrido-avance span { display:block; height:100%; background:var(--ink); border-radius:2px; }
+.recorrido-avance span { display:block; height:100%; background:var(--marca); border-radius:2px; }
 .recorrido-globo .fila { display:flex; gap:8px; justify-content:flex-end; }
 @media (prefers-reduced-motion: reduce) { .recorrido-foco, .recorrido-globo { transition:none; } }
 
@@ -494,7 +502,6 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 /* pantallas muy bajas (celular de lado): la base va a continuación del contenido */
 @media (max-height: 560px) {
   #vista-hoy .base, #modoRecibir > .barra-accion { position:relative; bottom:auto; margin-top:20px; }
-  #vista-hoy .base:has(.pegatina) { margin-top:92px; }   /* espacio para la pegatina */
   #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:0; }
 }
 
@@ -509,3 +516,31 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 h1 { font-size:25px; }
 /* rótulos chicos en mayúsculas espaciadas, como en una etiqueta */
 .cifras-titulo, .base .rec-titulo { text-transform:uppercase; letter-spacing:.07em; font-size:12px; font-weight:700; }
+
+/* ================================================== PC: menú en pastilla y decisión plegable a la derecha
+   En pantallas anchas la franja oscura de borde a borde pesaba demasiado. El menú pasa a una pastilla centrada abajo
+   y la decisión (base de Hoy, "Crear lote") a una tarjeta abajo a la derecha que se abre con la pestaña (app.js). */
+.panel-asa { display:none; }
+@media (min-width: 1024px) and (min-height: 561px) {
+  nav { left:50%; right:auto; bottom:14px; transform:translateX(-50%); padding:6px; border-radius:20px;
+        grid-template-columns:repeat(4, 112px); box-shadow:0 8px 24px rgba(10,58,42,.22); }
+  nav a { min-height:52px; }
+  #vista-hoy .base, #modoRecibir > .barra-accion {
+        left:auto; right:20px; bottom:80px; width:400px; max-height:calc(100vh - 110px); overflow:auto;
+        border-radius:20px; padding:18px 20px 16px; box-shadow:0 14px 40px rgba(10,58,42,.28); }
+  body:not(.panel-abierto) :is(#vista-hoy .base, #modoRecibir > .barra-accion) { display:none; }
+  .base .pegatina { right:20px; top:14px; }
+  .base:has(.pegatina) { --peg:92px; }
+  .base .rec-texto { font-size:19px; }
+  .btn-principal { margin-top:14px; }
+  #vista-hoy:has(#guia .base), #vista-cargar { padding-bottom:40px; }
+  .panel-asa:not([hidden]) { position:fixed; right:20px; bottom:20px; z-index:21; display:inline-flex; align-items:center;
+        gap:10px; min-height:48px; max-width:400px; padding:0 16px 0 18px; border:0; border-radius:16px; cursor:pointer;
+        font:inherit; font-size:15px; font-weight:700; color:#fff; background:var(--marca-profundo);
+        box-shadow:0 8px 24px rgba(10,58,42,.28); }
+  .panel-asa:hover { background:var(--marca); }
+  .panel-asa span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .panel-asa .flecha { flex:none; transform:rotate(-90deg); transition:transform .2s ease; }
+  .panel-asa[aria-expanded="true"] .flecha { transform:rotate(90deg); }
+  .asa-oferta { padding:3px 9px; border-radius:10px; background:var(--pegatina); color:var(--ink); font-size:14px; }
+}

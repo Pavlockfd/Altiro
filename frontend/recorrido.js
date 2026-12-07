@@ -80,6 +80,7 @@ const Recorrido = (() => {
     if ((location.hash || "#hoy").slice(1) !== paso.vista) location.hash = paso.vista;
     if (paso.modo) mostrarModo(paso.modo);   // Recibir y vender: qué mitad de la pestaña mostrar
     globo.innerHTML = Vistas.recorrido(paso, i, PASOS.length);
+    if (paso.sel === "#guia" && typeof abrirPanel === "function") abrirPanel(true);   // en PC: muestra la decisión
     objetivo = paso.sel ? await esperar(paso.sel) : null;
     if (mio !== turno) return;                 // se avanzó mientras esperaba
     if (objetivo) {      // si cabe junto al globo, al centro; si es alta, arriba de la pantalla (el globo va abajo)
