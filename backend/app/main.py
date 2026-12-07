@@ -711,7 +711,8 @@ def modo_ia(m: ModoIA):
 
 class Reinicio(BaseModel):
     que: Annotated[list[Literal["lotes", "lecturas", "decisiones", "inventario", "local", "cache", "catalogo",
-                                "catalogo_ejemplo", "ventas", "historial_ejemplo", "sin_historial"]], Field(max_length=10)]
+                                "catalogo_ejemplo", "ventas", "historial_ejemplo", "sin_historial", "demo"]],
+                    Field(max_length=10)]
 
 
 @app.post("/api/pruebas/reiniciar")

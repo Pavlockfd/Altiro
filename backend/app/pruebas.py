@@ -102,6 +102,10 @@ def imagen_codigo(codigo: str) -> bytes:
 def reiniciar(que: list[str]) -> list[str]:
     """Borra lo pedido. Nunca toca los datos base de la demo (productos, lotes y ventas sintéticas)."""
     hecho = []
+    if "demo" in que:   # «Reiniciar demo», entre un juez y otro: todos parten desde la misma demo
+        reiniciar_demo()
+        hecho.append("lo hecho en la demo (aprobaciones, conteos, retiros, ventas, lotes y fotos cargados); "
+                     "el historial de ejemplo, el nombre del local y el catálogo se mantienen")
     if "lotes" in que and lecturas.ARCHIVO_LOTES.exists():
         lecturas.ARCHIVO_LOTES.unlink()
         resultados.ARCHIVO_CARGAS.unlink(missing_ok=True)
@@ -151,17 +155,34 @@ def reiniciar(que: list[str]) -> list[str]:
 # de carga antes del día de la demo. Sin tendencia a propósito (no simula una mejora que no se ha medido).
 # Sus lotes llevan origen_carga = "historial_ejemplo" y Resultados lo avisa en pantalla.
 
-def quitar_historial() -> None:
-    """Borra solo lo del historial de ejemplo (lotes H…, sus cierres, decisiones y tiempos de carga)."""
+def _filtrar_historial(dejar_historial: bool) -> None:
+    """En lotes cargados, cierres, tiempos de carga y decisiones deja solo lo del historial de ejemplo (lotes H…) o
+    solo lo demás."""
     es_h = lambda x: str(x).startswith("H")
+    queda = lambda x: es_h(x) == dejar_historial
     for ruta, cols in ((lecturas.ARCHIVO_LOTES, lecturas.COLS_LOTES), (inventario.ARCHIVO_CIERRES, inventario.COLS_CIERRES),
                        (resultados.ARCHIVO_CARGAS, resultados.COLS_CARGAS)):
         if ruta.exists():
             df = archivos.leer_csv(ruta, cols, dtype={"lote_id": str})
-            archivos.escribir_atomico(ruta, df[[not es_h(x) for x in df["lote_id"]]][cols].to_csv(index=False))
+            archivos.escribir_atomico(ruta, df[[queda(x) for x in df["lote_id"]]][cols].to_csv(index=False))
     if decisiones.ARCHIVO_DECISIONES.exists():
-        regs = [r for r in archivos.leer_json(decisiones.ARCHIVO_DECISIONES) if not es_h(r.get("lote_id"))]
+        regs = [r for r in archivos.leer_json(decisiones.ARCHIVO_DECISIONES) if queda(r.get("lote_id"))]
         archivos.escribir_atomico(decisiones.ARCHIVO_DECISIONES, "".join(archivos.json_linea(r) for r in regs))
+
+
+def quitar_historial() -> None:
+    """Borra solo lo del historial de ejemplo (lotes H…, sus cierres, decisiones y tiempos de carga)."""
+    _filtrar_historial(dejar_historial=False)
+
+
+def reiniciar_demo() -> None:
+    """Deja la demo como la encuentra un juez nuevo: borra lo que se hizo en ella (aprobaciones, conteos, retiros,
+    ventas registradas, lotes y fotos cargados) y mantiene el historial de ejemplo, el nombre del local y el catálogo."""
+    _filtrar_historial(dejar_historial=True)
+    for ruta in (inventario.ARCHIVO_CONTEOS, lecturas.ARCHIVO_LECTURAS, lecturas.ARCHIVO_PENDIENTES):
+        ruta.unlink(missing_ok=True)
+    lecturas._PENDIENTES.clear()
+    ventas.borrar()
 
 
 def cargar_historial(hasta: date | None = None, dias: int = 28) -> int:
