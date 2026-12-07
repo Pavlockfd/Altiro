@@ -128,10 +128,14 @@ botón principal** y decir siempre qué viene después: es lo que hace que la ap
 "Historial de ejemplo (sintético)". El diseño puede cambiar su forma, **no quitarlo**: sin él, las cifras de la demo
 se leerían como resultados medidos.
 
-**j) Recorrido guiado** (`recorrido.js`, solo se ofrece en modo demo): `Vistas.recorrido` arma el globo, con botones
-`data-recorrido="atras" | "siguiente" | "salir"`. Lo iluminado se elige por id (`#estado`, `#guiaResumen`, `#guia`,
-`#semana`, `#paso2`, `#resHeroe`, `#ventas`): si se renombran, el paso se muestra al centro sin iluminar nada.
-Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`).
+**j) Recorrido guiado** (`recorrido.js`, solo se ofrece en modo demo; lo abre `#btnRecorrido`, arriba a la derecha,
+que app.js muestra solo en modo demo): 18 pasos en capítulos (Introducción, Hoy,
+Recibir y vender, Resultados, Mi local, Listo). `Vistas.recorrido` arma la tarjeta, con botones
+`data-recorrido="atras" | "siguiente" | "salir"`; también se avanza deslizándola. Lo iluminado se elige con estos
+selectores: `#guiaResumen`, `#guia .tarea-info`, `#guia .fichas`, `#guia .base`, `#guia .base .btn-principal`,
+`#estado`, `#semana`, `#paso1`, `#paso2`, `#ventaCaja`, `#resHeroe`, `.card:has(#enJuego)`,
+`.card:has(#resGraficoCat)`, `#ventas` y `.card:has(#catTabla)`. Si se renombran, el paso se muestra al centro sin
+iluminar nada. Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`, `.rc-*`).
 
 ## 3. Cómo comprobar que el rediseño no rompió nada
 
@@ -149,4 +153,8 @@ Estilos en `app.css` (`.recorrido-foco`, `.recorrido-globo`).
 - La pegatina de oferta es amarilla (`--pegatina`) y su letra se mide con `--peg`, para no cruzar el punteado.
 - El logo es `/static/marca/logo.svg`, sin deformar, a 32 px de alto y con `alt="AlTiro"`. En `/entrar` va incrustado,
   porque esa página se abre sin sesión.
+- Portada «Prueba la demo» (`#portada`, `#portadaEntrar` = el logo, que es el botón para entrar), con su lógica en
+  `portada.js`, que va justo después de ella. Se muestra una vez por sesión del navegador y no con `?recorrido=1`.
 - En PC (≥ 1024 px) el panel de la decisión va plegado abajo a la derecha: `#panelAsa` lo abre y lo cierra.
+- En celular, «Te recomiendo» se puede bajar: `.base-asa` (`data-accion="plegar-base"`) o deslizar hacia abajo pone
+  `body.base-plegada` y deja solo `.rec-corto`; tocarla o deslizar hacia arriba la sube. Se recuerda en la sesión.

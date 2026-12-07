@@ -9,6 +9,27 @@
 header { padding:0 var(--lado); min-height:56px; display:flex; align-items:center; }
 h1 { flex:1; display:flex; align-items:center; gap:10px; }
 h1 small { margin-left:auto; font-size:12.5px; font-weight:400; letter-spacing:0; color:var(--muted); }
+/* Recorrido guiado, arriba a la derecha: pastilla verde con brillo que la cruza cada tanto, para que se vea */
+.btn-recorrido { position:relative; overflow:hidden; flex:none; display:inline-flex; align-items:center; gap:9px;
+  min-height:44px; padding:0 16px 0 7px; border:0; border-radius:22px; cursor:pointer; font:inherit; font-size:15px;
+  font-weight:700; color:#fff; background:linear-gradient(135deg, #0a9a62, var(--marca) 60%, #025a39);
+  box-shadow:0 6px 18px rgba(3,114,72,.38), inset 0 1px 0 rgba(255,255,255,.25);
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease; animation:recorrido-llama 4s ease-in-out 1.5s infinite; }
+.btn-recorrido[hidden] { display:none; }
+.btn-recorrido-play { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:#fff;
+  color:var(--marca); box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.btn-recorrido-play svg { margin-left:2px; }
+.btn-recorrido::after { content:""; position:absolute; top:0; bottom:0; left:-60%; width:45%; pointer-events:none;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); transform:skewX(-20deg);
+  animation:recorrido-brillo 4s ease-in-out 1.5s infinite; }
+.btn-recorrido:hover { box-shadow:0 8px 24px rgba(3,114,72,.48), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn-recorrido:active { transform:scale(.94); transition-duration:.1s; }
+.btn-recorrido:focus-visible { outline:3px solid var(--marca); outline-offset:3px; }
+@keyframes recorrido-brillo { 0%, 55% { left:-60%; } 80%, 100% { left:130%; } }
+@keyframes recorrido-llama { 0%, 55%, 100% { transform:scale(1); } 65% { transform:scale(1.05); } 75% { transform:scale(.99); } }
+@media (max-width: 360px) { .btn-recorrido { font-size:14px; padding-right:12px; gap:7px; } }
+@media (prefers-reduced-motion: reduce) { .btn-recorrido, .btn-recorrido::after { animation:none; } }
 
 /* navegación verde profundo abajo, al alcance del pulgar, en todas las pantallas */
 :root { --nav-alto:76px; }
@@ -17,11 +38,24 @@ nav { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--ma
 nav a { min-height:56px; color:rgba(255,255,255,.78); text-decoration:none; display:flex; flex-direction:column; align-items:center;
         justify-content:flex-start; gap:4px; padding-top:2px; border-radius:12px; font-size:12px; font-weight:600;
         line-height:1.1; text-align:center; }
-nav .ic { width:56px; height:30px; border-radius:15px; display:grid; place-items:center; }
+nav .ic { width:56px; height:30px; border-radius:15px; display:grid; place-items:center; position:relative; z-index:1; }
 nav .ic svg { display:block; }
 nav a:hover, nav a.activa { color:#fff; }
-nav a.activa .ic { background:var(--marca); color:#fff; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35); }
 nav a:focus-visible { outline-color:#fff; outline-offset:-2px; }
+/* botones vivos, como en iPhone: la pastilla verde se desliza con resorte a la pestaña elegida (app.js la ubica),
+   el ícono rebota al elegirlo y todo se hunde un poco al apretarlo */
+:root { --resorte:cubic-bezier(.34,1.56,.64,1); --ios:cubic-bezier(.32,.72,0,1); }
+nav a { transition:color .25s ease; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+nav a .ic { transition:transform .4s var(--resorte); }
+nav a:active .ic { transform:scale(.86); transition-duration:.1s; }
+nav a.activa .ic svg { animation:ic-rebote .5s var(--resorte); }
+@keyframes ic-rebote { 0% { transform:scale(1); } 30% { transform:scale(.8); } 65% { transform:scale(1.18); } 100% { transform:scale(1); } }
+.nav-pildora { position:absolute; left:0; top:0; height:30px; border-radius:15px; background:var(--marca);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35), 0 4px 14px rgba(3,114,72,.45); pointer-events:none;
+  transition:transform .5s var(--resorte), width .5s var(--resorte); }
+.nav-pildora.sin-animar { transition:none; }
+/* sin JS (o antes de ubicarla) la pestaña activa igual se ve marcada */
+nav:not(:has(.nav-pildora)) a.activa .ic { background:var(--marca); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35); }
 main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
 :is(#vista-hoy, #vista-cargar, #vista-resultados, #vista-catalogo, #modoRecibir, #modoVender) > * { margin-left:calc(var(--lado) - 8px);
                                                                        margin-right:calc(var(--lado) - 8px); }
@@ -145,6 +179,36 @@ main { max-width:none; margin:0; padding:0 0 calc(var(--nav-alto) + 28px); }
                              border-color:rgba(255,255,255,.5); color:#fff; font-size:14.5px; line-height:1.15; }
 .base .base-botones > .btn:hover { background:rgba(255,255,255,.1); border-color:#fff; }
 .base .base-botones > .btn:disabled { background:transparent; border-color:rgba(255,255,255,.2); color:rgba(255,255,255,.5); }
+/* "Te recomiendo" se puede bajar en celular (app.js, plegarBase): el asa de arriba o deslizar hacia abajo la deja
+   en una sola línea con lo esencial; tocar esa línea o deslizar hacia arriba la vuelve a subir. En PC ya se pliega
+   con la pestaña de abajo a la derecha, así que ahí el asa no aparece. */
+.base-asa, .rec-corto { display:none; }
+@media (max-width: 1023px), (max-height: 560px) {
+  .base-asa { display:flex; position:absolute; top:0; left:50%; transform:translateX(-50%); width:88px; height:24px;
+              padding:0; border:0; background:none; cursor:pointer; align-items:center; justify-content:center; }
+  .base-asa-raya { width:36px; height:5px; border-radius:3px; background:rgba(255,255,255,.4); }
+  body.base-plegada .base.recomendada .rec-corto { animation:aparecer .3s ease both; }
+  @keyframes aparecer { from { opacity:0; } to { opacity:1; } }
+  .base-asa:hover .base-asa-raya { background:rgba(255,255,255,.85); }
+  body.base-plegada .base.recomendada { padding-top:20px; padding-bottom:12px; cursor:pointer; }
+  body.base-plegada .base.recomendada :is(.pegatina, .js-salida, .rec-texto, .rec-gana, .base-acciones) { display:none; }
+  body.base-plegada .base.recomendada .base-texto { padding-right:0; min-height:0; }
+  body.base-plegada .base.recomendada .rec-corto { display:flex; align-items:center; justify-content:space-between; gap:12px;
+                                                   margin:4px 0 0; font-size:18px; font-weight:700; }
+  .rec-corto-txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rec-ver { flex:none; display:inline-flex; align-items:center; gap:4px; font-size:14px; font-weight:600; color:rgba(255,255,255,.8); }
+  .rec-ver .flecha { width:18px; height:18px; transform:rotate(-90deg); }
+  body.base-plegada #vista-hoy:has(#guia .base.recomendada) { padding-bottom:150px; }
+}
+/* donde la hoja va fija abajo, se arrastra con el dedo (app.js): el navegador no debe quedarse con el gesto */
+@media (max-width: 1023px) and (min-height: 561px) {
+  .base.recomendada { touch-action:none; -webkit-tap-highlight-color:transparent; will-change:transform; }
+  .base.recomendada.arrastrando { user-select:none; -webkit-user-select:none; }
+  .base.recomendada.arrastrando .base-asa-raya { background:rgba(255,255,255,.8); }
+  /* al estirarla hacia arriba no se ve un hueco: el fondo sigue por detrás del menú */
+  .base.recomendada::after { content:""; position:absolute; left:0; right:0; top:100%; height:120px; background:inherit;
+                             pointer-events:none; }
+}
 
 /* retirar un vencido: los dos números, arriba */
 .form-retiro { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:20px 0 0; }
@@ -335,6 +399,7 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 .heroe-etq { font-size:14px; color:var(--muted); }
 .heroe-valor { font-size:52px; line-height:1.02; font-weight:800; letter-spacing:-.04em; }
 .heroe-sub { font-size:13.5px; color:var(--muted); margin-top:2px; }
+.heroe-nota { display:block; max-width:46ch; margin-top:6px; font-size:13px; line-height:1.4; color:var(--muted); }
 .res-principal { padding:22px 18px 14px; }
 .graf-titulo { font-size:14.5px; letter-spacing:0; margin:28px 0 0; }
 .graf-max { text-align:right; font-size:12.5px; color:var(--muted); margin:-18px 0 10px; }
@@ -345,11 +410,30 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
 .fila-campo { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
 .fila-campo .campo { flex:1 1 220px; }
 /* Recibir y vender: dos modos en la misma pestaña */
-.modos { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin:4px 0 14px; border-radius:14px;
-         background:var(--fondo-suave); }
-.modos button { font:inherit; font-weight:600; min-height:44px; border:0; border-radius:11px; background:none;
-                color:var(--texto2); cursor:pointer; }
-.modos button[aria-selected="true"] { background:var(--marca); color:#fff; }
+/* control segmentado como el de iOS: el fondo verde se desliza a la opción elegida */
+.modos { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin:4px 0 14px;
+         border-radius:14px; background:var(--fondo-suave); }
+.modos::before { content:""; position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 6px); border-radius:11px;
+  background:var(--marca); box-shadow:0 3px 10px rgba(3,114,72,.3); transition:transform .45s var(--resorte); }
+.modos:has([data-modo="vender"][aria-selected="true"])::before { transform:translateX(calc(100% + 4px)); }
+.modos button { position:relative; z-index:1; font:inherit; font-weight:600; min-height:44px; border:0; border-radius:11px;
+                background:none; color:var(--texto2); cursor:pointer; -webkit-tap-highlight-color:transparent;
+                touch-action:manipulation; transition:color .3s ease, transform .35s var(--resorte); }
+.modos button[aria-selected="true"] { color:#fff; }
+.modos button:active { transform:scale(.95); transition-duration:.1s, .1s; }
+
+/* al cambiar de pantalla o de modo, el contenido aparece con suavidad (solo opacidad en la sección: un transform
+   ahí movería los paneles fijos de abajo); la tarea nueva de «Hoy» sube un poco al llegar */
+main > section[data-vista]:not([hidden]) { animation:vista-aparece .3s ease both; }
+:is(#modoRecibir, #modoVender):not([hidden]) > :not(.barra-accion) { animation:sube-suave .4s var(--ios) both; }
+#guia .tarea-info { animation:sube-suave .45s var(--ios) both; }
+@keyframes vista-aparece { from { opacity:0; } to { opacity:1; } }
+@keyframes sube-suave { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) {
+  main > section[data-vista]:not([hidden]), :is(#modoRecibir, #modoVender):not([hidden]) > *, #guia .tarea-info,
+  nav a.activa .ic svg { animation:none; }
+  .nav-pildora, .modos::before { transition:none; }
+}
 .fila-campo .campo.campo-unidades { flex:0 1 110px; }#vista-catalogo .card > label.btn { margin:4px 0; }
 .venta-manual { margin-top:14px; border-top:1px solid var(--line-suave); padding-top:4px; }
 .venta-manual > * + * { margin-top:10px; }
@@ -478,22 +562,115 @@ main > section > h2, main > section > .ayuda { padding:0 8px; }   /* títulos al
   .ficha .ico { width:15px; height:15px; }
 }
 
+/* ================================================== portada (portada.js): "Prueba la demo" y el logo, que es el botón */
+.con-portada, .con-portada body { overflow:hidden; }
+.portada { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:24px;
+           background:radial-gradient(120% 80% at 50% 45%, #fff 55%, #eef6f1 100%); }
+.portada-centro { display:flex; flex-direction:column; align-items:center; text-align:center; gap:clamp(18px, 4vh, 32px);
+                  animation:portada-entra .7s cubic-bezier(.2,.8,.2,1) both; }
+.portada-titulo { margin:0; font-family:var(--fuente-titulo); font-stretch:condensed; font-weight:700; line-height:1;
+                  font-size:clamp(34px, 9vw, 64px); color:var(--ink); }
+.portada-logo { padding:clamp(14px, 3vw, 22px) clamp(18px, 4vw, 30px); border:0; border-radius:28px; background:none;
+                cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .18s ease, background .2s ease;
+                animation:portada-late 2.8s ease-in-out 1.2s infinite; }
+.portada-logo img { display:block; width:min(78vw, 420px); height:auto; }
+.portada-logo:hover { background:rgba(3,114,72,.06); }
+.portada-logo:active { transform:scale(.96); animation:none; }
+.portada-logo:focus-visible { outline:3px solid var(--marca); outline-offset:4px; }
+.portada-ayuda { margin:0; font-size:15px; color:var(--muted); }
+/* al entrar: la portada se aclara y el logo se acerca, como abriendo una app */
+.portada.saliendo { animation:portada-sale .45s cubic-bezier(.4,0,.2,1) forwards; pointer-events:none; }
+.portada.saliendo .portada-centro { animation:portada-acerca .45s cubic-bezier(.4,0,.2,1) forwards; }
+@keyframes portada-entra { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+@keyframes portada-late { 0%, 70%, 100% { transform:scale(1); } 80% { transform:scale(1.035); } 90% { transform:scale(.99); } }
+@keyframes portada-sale { to { opacity:0; } }
+@keyframes portada-acerca { to { transform:scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .portada-centro, .portada-logo, .portada.saliendo, .portada.saliendo .portada-centro { animation:none; }
+}
+
 /* ================================================== recorrido guiado (recorrido.js) */
-.recorrido-foco { position:fixed; z-index:90; border-radius:18px; pointer-events:none;
-  box-shadow:0 0 0 9999px rgba(20,20,20,.58); outline:3px solid var(--amarillo-fondo); transition:all .25s ease; }
-.recorrido-foco.recorrido-todo { left:50% !important; top:50% !important; width:0 !important; height:0 !important; outline:none; }
-.recorrido-globo { position:fixed; z-index:91; width:min(360px, calc(100vw - 24px)); background:#fff; color:var(--ink);
-  border-radius:18px; padding:14px 18px 16px; box-shadow:0 14px 40px rgba(0,0,0,.28); transition:top .25s ease, left .25s ease; }
-.recorrido-globo.recorrido-centro { left:50% !important; top:50% !important; transform:translate(-50%, -50%); }
-.recorrido-globo h3 { margin:10px 0 6px; font-size:19px; }
-.recorrido-globo p { margin:0 0 14px; line-height:1.45; color:var(--texto2); }
-.recorrido-cabeza { display:flex; justify-content:space-between; align-items:center; }
-.recorrido-cabeza .leido { font-size:13px; }
-.recorrido-cabeza .btn-link { font-size:14px; }
-.recorrido-avance { height:4px; background:var(--line-suave); border-radius:2px; overflow:hidden; }
-.recorrido-avance span { display:block; height:100%; background:var(--marca); border-radius:2px; }
-.recorrido-globo .fila { display:flex; gap:8px; justify-content:flex-end; }
-@media (prefers-reduced-motion: reduce) { .recorrido-foco, .recorrido-globo { transition:none; } }
+/* Estilo de iPhone: oscurecido con un recorte que se desliza a la parte iluminada, tarjeta de vidrio con esquinas
+   amplias, avance por capítulos y transiciones con la curva de iOS. En celular la tarjeta va anclada abajo o arriba. */
+:root { --ios:cubic-bezier(.32,.72,0,1); }
+.recorrido-foco { position:fixed; z-index:90; border-radius:20px; pointer-events:none;
+  box-shadow:0 0 0 3px rgba(255,255,255,.95), 0 0 0 9999px rgba(8,24,17,.62);
+  transition:left .45s var(--ios), top .45s var(--ios), width .45s var(--ios), height .45s var(--ios), opacity .25s ease; }
+.recorrido-foco.recorrido-todo { left:50% !important; top:50% !important; width:0 !important; height:0 !important;
+  box-shadow:0 0 0 9999px rgba(8,24,17,.62); }
+.recorrido-globo { --arrastre:0px; position:fixed; z-index:91; width:min(392px, calc(100vw - 24px)); box-sizing:border-box;
+  background:rgba(255,255,255,.97); color:var(--ink); border-radius:26px; padding:16px 18px 16px;
+  box-shadow:0 24px 70px rgba(0,0,0,.30), 0 2px 10px rgba(0,0,0,.08), inset 0 0 0 .5px rgba(255,255,255,.6);
+  touch-action:none; user-select:none; -webkit-user-select:none;
+  transform:translateX(var(--arrastre));
+  transition:top .45s var(--ios), left .45s var(--ios), bottom .45s var(--ios), transform .45s var(--ios), opacity .25s ease;
+  animation:rc-aparece .45s var(--ios) both; }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .recorrido-globo { background:rgba(255,255,255,.95); backdrop-filter:saturate(180%) blur(24px);
+                     -webkit-backdrop-filter:saturate(180%) blur(24px); }
+}
+.recorrido-globo.rc-arrastrando { transition:none; }
+.recorrido-globo.recorrido-centro { left:50%; top:50%; transform:translate(calc(-50% + var(--arrastre)), -50%); }
+.rc-saliendo { opacity:0 !important; }
+@keyframes rc-aparece { from { opacity:0; scale:.94; } to { opacity:1; scale:1; } }
+
+.rc-cabeza { display:flex; align-items:center; gap:8px; min-height:32px; }
+.rc-cap { font-size:12px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--marca); }
+.rc-num { font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.rc-cerrar { margin-left:auto; position:relative; width:32px; height:32px; border:0; border-radius:50%; padding:0;
+  display:grid; place-items:center; background:rgba(120,120,128,.14); color:var(--texto2); cursor:pointer;
+  -webkit-tap-highlight-color:transparent; transition:background .15s ease, transform .15s ease; }
+.rc-cerrar::before { content:""; position:absolute; inset:-6px; }   /* zona de toque de 44 px */
+.rc-cerrar:hover { background:rgba(120,120,128,.24); }
+.rc-cerrar:active { transform:scale(.92); }
+.rc-avance { display:flex; gap:4px; margin:10px 0 4px; }
+.rc-tramo { flex-basis:0; height:4px; border-radius:2px; background:rgba(120,120,128,.18); overflow:hidden; }
+.rc-tramo i { display:block; height:100%; border-radius:2px; background:var(--marca); transition:width .45s var(--ios); }
+
+/* el contenido entra desde el lado hacia donde se avanza */
+.rc-cuerpo { animation:rc-adelante .38s var(--ios) both; }
+.recorrido-globo[data-dir="atras"] .rc-cuerpo { animation-name:rc-atras; }
+@keyframes rc-adelante { from { opacity:0; transform:translateX(22px); } to { opacity:1; transform:none; } }
+@keyframes rc-atras { from { opacity:0; transform:translateX(-22px); } to { opacity:1; transform:none; } }
+.rc-icono { display:block; width:56px; height:56px; margin:14px 0 2px; }
+.recorrido-globo h3 { margin:12px 0 6px; font-size:25px; line-height:1.05; }
+.rc-texto { margin:0; font-size:15.5px; line-height:1.45; color:var(--texto2); }
+.rc-puntos { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:8px; }
+.rc-puntos li { display:flex; gap:10px; align-items:flex-start; font-size:15px; line-height:1.4; color:var(--texto2); }
+.rc-n { flex:none; width:22px; height:22px; margin-top:-1px; border-radius:50%; display:grid; place-items:center;
+  background:#e3f2ea; color:var(--marca); font-size:12px; font-weight:800; }
+.rc-pista { margin:12px 0 0; padding:9px 12px; border-radius:12px; background:rgba(120,120,128,.1);
+  font-size:13.5px; line-height:1.4; color:var(--muted); }
+
+.rc-pie { display:flex; align-items:center; gap:10px; margin-top:16px; }
+.rc-atras { display:inline-flex; align-items:center; gap:2px; min-height:48px; padding:0 10px 0 4px; border:0;
+  background:none; font:inherit; font-size:16px; font-weight:600; color:var(--marca); cursor:pointer;
+  -webkit-tap-highlight-color:transparent; border-radius:12px; }
+.rc-atras:active { opacity:.5; }
+.rc-siguiente { flex:1; display:inline-flex; align-items:center; justify-content:space-between; gap:10px; min-height:50px;
+  padding:0 16px 0 20px; border:0; border-radius:15px; background:var(--marca); color:#fff; font:inherit;
+  font-size:16.5px; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:transform .15s ease, background .15s ease; }
+.rc-siguiente:hover { background:#02633e; }
+.rc-siguiente:active { transform:scale(.97); }
+.rc-siguiente .flecha { width:20px; height:20px; }
+.recorrido-globo :focus-visible { outline:3px solid var(--marca); outline-offset:2px; }
+
+/* celular: anclada abajo o arriba, de borde a borde, respetando la muesca y la barra de inicio del iPhone */
+@media (max-width: 640px) {
+  .recorrido-globo { left:10px; right:10px; width:auto; border-radius:28px; padding:14px 16px 14px; }
+  .recorrido-globo.rc-abajo { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); }
+  .recorrido-globo.rc-arriba { top:calc(10px + env(safe-area-inset-top)); bottom:auto; }
+  .recorrido-globo.recorrido-centro { left:10px; right:10px; top:50%; bottom:auto;
+    transform:translate(var(--arrastre), -50%); }
+  .recorrido-globo h3 { font-size:23px; margin-top:10px; }
+  .rc-texto { font-size:15px; }
+  .rc-puntos li { font-size:14.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recorrido-foco, .recorrido-globo, .rc-tramo i { transition:none; }
+  .recorrido-globo, .rc-cuerpo { animation:none; }
+}
 
 /* ================================================== tope del contenido de la base en pantallas anchas */
 #vista-hoy .base, #modoRecibir > .barra-accion { padding-right:max(var(--lado), calc(100% - var(--lado) - 720px)); }

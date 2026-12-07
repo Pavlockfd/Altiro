@@ -12,13 +12,29 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<!-- Portada para quien llega (por ejemplo, el jurado): el logo es el botón para entrar. Se muestra una vez por
+     sesión del navegador; portada.js va justo aquí para quitarla antes de pintar si ya se vio. -->
+<div id="portada" class="portada" role="dialog" aria-modal="true" aria-labelledby="portadaTitulo">
+  <div class="portada-centro">
+    <p class="portada-titulo" id="portadaTitulo">Prueba la demo</p>
+    <button type="button" class="portada-logo" id="portadaEntrar" aria-label="Entrar a la demo de AlTiro">
+      <img src="/static/marca/logo.svg" alt="" width="420" height="110">
+    </button>
+    <p class="portada-ayuda" aria-hidden="true">Toca el logo para entrar</p>
+  </div>
+</div>
+<script src="/static/portada.js"></script>
 <!--
   ESTRUCTURA del tablero. La apariencia está en app.css y vistas.js; el comportamiento en app.js.
   Los id de este archivo los usa app.js: se pueden mover, envolver o restilizar, pero no renombrar ni borrar
   (lista completa en CONTRATO.md).
 -->
 <header>
-  <h1><a href="#hoy" class="logo"><img src="/static/marca/logo.svg" alt="AlTiro" width="122" height="32" class="logo-img"></a> <small>Minimarket demo · datos sintéticos</small></h1>
+  <h1><a href="#hoy" class="logo"><img src="/static/marca/logo.svg" alt="AlTiro" width="122" height="32" class="logo-img"></a></h1>
+  <!-- Solo en modo demo (app.js lo muestra): abre el recorrido guiado -->
+  <button type="button" class="btn-recorrido" id="btnRecorrido" hidden>
+    <span class="btn-recorrido-play" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg></span>
+    Recorrido guiado</button>
   <!-- Siempre abajo, al alcance del pulgar (en pantallas anchas, centrada) -->
   <nav aria-label="Secciones">
     <a href="#hoy" data-vista="hoy"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"

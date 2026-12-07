@@ -70,7 +70,7 @@ Sin clave, la app funciona igual y la lectura de fotos responde con un ejemplo. 
 - usar la IA real o una simulada que no gasta cuota y responde según un escenario (fecha clara, vencida, solo mes y año, elaboración confundida, sin fecha, IA caída…);
 - volver a cero;
 - recorrer 19 casos, cada uno con lo que debería pasar;
-- abrir el **recorrido guiado** de 2 minutos (botón en `/demo` y en la franja), que ilumina una parte de cada pantalla con una explicación corta, para mostrar AlTiro a quien no lo conoce.
+- abrir el **recorrido guiado** de 3 minutos (botón «Recorrido guiado» arriba a la derecha y en `/demo`), que explica para qué sirve AlTiro e ilumina una parte de cada pantalla con una explicación corta, para mostrar AlTiro a quien no lo conoce.
 
 **Historial de ejemplo.** Para que «Resultados» no se vea vacío en la demo, el modo demo carga 4 semanas **sintéticas** de lotes retirados, acciones aprobadas y tiempos de carga. No simula ninguna mejora a propósito: no hay tendencia, porque eso sería inventar un resultado. La pantalla lo avisa en un recuadro y se quita desde `/demo`. En un local real (`MODO_PRUEBAS=0`) no se carga, y tampoco se usan los productos, ventas ni lotes de la demo: el local parte vacío con sus propios datos.
 
